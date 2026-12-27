@@ -136,6 +136,18 @@ const applyRecentSubmissionsToUser = async (user, lcData) => {
   };
 };
 
+const fetchLeetCodeOrRespond = async (username, res) => {
+  try {
+    return await fetchLeetCodeData(username, 20);
+  } catch (error) {
+    if (error instanceof LeetCodeError) {
+      res.status(error.statusCode).json({ success: false, message: error.message });
+      return null;
+    }
+    throw error;
+  }
+};
+
 export const linkLeetCode = async (req, res, next) => {
   try {
     const { username } = req.body;
@@ -144,18 +156,8 @@ export const linkLeetCode = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
-    let lcData;
-    try {
-      lcData = await fetchLeetCodeData(username, 20);
-    } catch (error) {
-      if (error instanceof LeetCodeError) {
-        return res.status(error.statusCode).json({
-          success: false,
-          message: error.message,
-        });
-      }
-      throw error;
-    }
+    const lcData = await fetchLeetCodeOrRespond(username, res);
+    if (!lcData) return undefined;
 
     const sync = await applyRecentSubmissionsToUser(user, lcData);
 
@@ -230,18 +232,8 @@ export const syncLeetCode = async (req, res, next) => {
       }
     }
 
-    let lcData;
-    try {
-      lcData = await fetchLeetCodeData(user.leetcodeUsername, 20);
-    } catch (error) {
-      if (error instanceof LeetCodeError) {
-        return res.status(error.statusCode).json({
-          success: false,
-          message: error.message,
-        });
-      }
-      throw error;
-    }
+    const lcData = await fetchLeetCodeOrRespond(user.leetcodeUsername, res);
+    if (!lcData) return undefined;
 
     const sync = await applyRecentSubmissionsToUser(user, lcData);
 

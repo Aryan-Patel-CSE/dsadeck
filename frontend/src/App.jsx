@@ -261,6 +261,32 @@ export function App() {
     [loadLiveWorkspace, loadLiveSheetDetail, pathname]
   );
 
+  const syncLeetCodeIfStale = useCallback(
+    (targetUser, isCancelled = () => false) => {
+      if (!targetUser?.leetcodeUsername) return;
+      const last = targetUser.leetcodeLastSyncedAt
+        ? new Date(targetUser.leetcodeLastSyncedAt).getTime()
+        : 0;
+      if (Date.now() - last <= 15 * 60 * 1000) return;
+
+      integrationsApi
+        .syncLeetCode()
+        .then(async (res) => {
+          if (isCancelled()) return;
+          setUser(res.data.user);
+          saveCachedUser(res.data.user);
+          if (res.data.sync?.newlyMarkedSolved > 0) {
+            await loadLiveWorkspace();
+            showToast(res.message);
+          }
+        })
+        .catch(() => {
+          // Silent background sync failure
+        });
+    },
+    [loadLiveWorkspace, showToast]
+  );
+
   // Restore session if access or refresh token exists
   useEffect(() => {
     const token = getAccessToken();
@@ -277,26 +303,7 @@ export function App() {
         if (!cancelled) {
           setUser(currentUser);
           saveCachedUser(currentUser);
-          if (currentUser?.leetcodeUsername) {
-            const last = currentUser.leetcodeLastSyncedAt
-              ? new Date(currentUser.leetcodeLastSyncedAt).getTime()
-              : 0;
-            if (Date.now() - last > 15 * 60 * 1000) {
-              integrationsApi
-                .syncLeetCode()
-                .then(async (res) => {
-                  if (!cancelled) {
-                    setUser(res.data.user);
-                    saveCachedUser(res.data.user);
-                    if (res.data.sync?.newlyMarkedSolved > 0) {
-                      await loadLiveWorkspace();
-                      showToast(res.message);
-                    }
-                  }
-                })
-                .catch(() => {});
-            }
-          }
+          syncLeetCodeIfStale(currentUser, () => cancelled);
         }
       } catch (err) {
         // Only log out if the server explicitly rejected the credentials (401/403).
@@ -314,7 +321,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [loadLiveWorkspace, showToast]);
+  }, [loadLiveWorkspace, syncLeetCodeIfStale]);
 
   // Load full sheet questions whenever navigating to /sheets/:slug while signed in
   useEffect(() => {
@@ -341,25 +348,7 @@ export function App() {
 
     // Sync workspace and (if stale) LeetCode in parallel in the background
     loadLiveWorkspace();
-    if (loggedInUser?.leetcodeUsername) {
-      const last = loggedInUser.leetcodeLastSyncedAt
-        ? new Date(loggedInUser.leetcodeLastSyncedAt).getTime()
-        : 0;
-      if (Date.now() - last > 15 * 60 * 1000) {
-        integrationsApi
-          .syncLeetCode()
-          .then(async (res) => {
-            setUser(res.data.user);
-            if (res.data.sync?.newlyMarkedSolved > 0) {
-              await loadLiveWorkspace();
-              showToast(res.message);
-            }
-          })
-          .catch(() => {
-            // Silent background sync failure
-          });
-      }
-    }
+    syncLeetCodeIfStale(loggedInUser);
   };
 
   const handleLogout = async () => {
@@ -403,60 +392,26 @@ export function App() {
     [sheets]
   );
 
-  const handleToggleSolved = async (sheetId, problemId, completedTopic) => {
-    const targetSheet = sheets.find((s) => s.id === sheetId);
-    const targetProblem = targetSheet?.problems.find((p) => p.id === problemId);
-    if (!targetProblem) return;
-
-    const nextSolved = !targetProblem.solved;
-    const delta = nextSolved ? 1 : -1;
-
+  const patchProblem = (sheetId, problemId, patch, solvedDelta = 0) => {
     setSheets((prev) =>
-      prev.map((sheet) => {
-        if (sheet.id !== sheetId) return sheet;
-        return {
-          ...sheet,
-          reportedSolved: Math.max(0, sheet.reportedSolved + delta),
-          problems: sheet.problems.map((p) =>
-            p.id === problemId
-              ? { ...p, solved: nextSolved, status: nextSolved ? 'SOLVED' : 'UNSOLVED' }
-              : p
-          ),
-        };
-      })
-    );
-
-    if (completedTopic) {
-      showToast('Topic mastered — 100% completed.');
-    }
-
-    if (isLive) {
-      try {
-        await progressApi.update(problemId, {
-          status: nextSolved ? 'SOLVED' : 'UNSOLVED',
-        });
-        await refreshAnalytics();
-      } catch (err) {
-        setSheets((prev) =>
-          prev.map((sheet) => {
-            if (sheet.id !== sheetId) return sheet;
-            return {
+      prev.map((sheet) =>
+        sheet.id !== sheetId
+          ? sheet
+          : {
               ...sheet,
-              reportedSolved: Math.max(0, sheet.reportedSolved - delta),
+              reportedSolved: Math.max(0, sheet.reportedSolved + solvedDelta),
               problems: sheet.problems.map((p) =>
-                p.id === problemId ? { ...p, solved: !nextSolved } : p
+                p.id === problemId ? { ...p, ...patch } : p
               ),
-            };
-          })
-        );
-        showToast(err?.message || 'Could not save progress. Change reverted.');
-      }
-    }
+            }
+      )
+    );
   };
 
-  const handleSetStatus = async (sheetId, problemId, nextStatus) => {
-    const targetSheet = sheets.find((s) => s.id === sheetId);
-    const targetProblem = targetSheet?.problems.find((p) => p.id === problemId);
+  const handleSetStatus = async (sheetId, problemId, nextStatus, completedTopic = false) => {
+    const targetProblem = sheets
+      .find((s) => s.id === sheetId)
+      ?.problems.find((p) => p.id === problemId);
     if (!targetProblem) return;
 
     const prevStatus = targetProblem.status || (targetProblem.solved ? 'SOLVED' : 'UNSOLVED');
@@ -464,81 +419,50 @@ export function App() {
     const nextSolved = nextStatus === 'SOLVED';
     const delta = (nextSolved ? 1 : 0) - (prevSolved ? 1 : 0);
 
-    setSheets((prev) =>
-      prev.map((sheet) => {
-        if (sheet.id !== sheetId) return sheet;
-        return {
-          ...sheet,
-          reportedSolved: Math.max(0, sheet.reportedSolved + delta),
-          problems: sheet.problems.map((p) =>
-            p.id === problemId ? { ...p, solved: nextSolved, status: nextStatus } : p
-          ),
-        };
-      })
-    );
+    patchProblem(sheetId, problemId, { solved: nextSolved, status: nextStatus }, delta);
 
-    if (nextStatus === 'REVISIT') {
-      showToast('Added to Revisit Queue.');
-    }
+    if (completedTopic) showToast('Topic mastered — 100% completed.');
+    else if (nextStatus === 'REVISIT') showToast('Added to Revisit Queue.');
 
-    if (isLive) {
-      try {
-        await progressApi.update(problemId, { status: nextStatus });
-        await refreshAnalytics();
-      } catch (err) {
-        setSheets((prev) =>
-          prev.map((sheet) => {
-            if (sheet.id !== sheetId) return sheet;
-            return {
-              ...sheet,
-              reportedSolved: Math.max(0, sheet.reportedSolved - delta),
-              problems: sheet.problems.map((p) =>
-                p.id === problemId ? { ...p, solved: prevSolved, status: prevStatus } : p
-              ),
-            };
-          })
-        );
-        showToast(err?.message || 'Could not update status. Change reverted.');
-      }
+    if (!isLive) return;
+    try {
+      await progressApi.update(problemId, { status: nextStatus });
+      await refreshAnalytics();
+    } catch (err) {
+      patchProblem(sheetId, problemId, { solved: prevSolved, status: prevStatus }, -delta);
+      showToast(err?.message || 'Could not update status. Change reverted.');
     }
   };
 
-  const handleSaveNote = async (sheetId, problemId, note) => {
-    const targetSheet = sheets.find((s) => s.id === sheetId);
-    const prevNote = targetSheet?.problems.find((p) => p.id === problemId)?.note || '';
-
-    setSheets((prev) =>
-      prev.map((sheet) => {
-        if (sheet.id !== sheetId) return sheet;
-        return {
-          ...sheet,
-          problems: sheet.problems.map((p) =>
-            p.id === problemId ? { ...p, note } : p
-          ),
-        };
-      })
+  const handleToggleSolved = (sheetId, problemId, completedTopic) => {
+    const targetProblem = sheets
+      .find((s) => s.id === sheetId)
+      ?.problems.find((p) => p.id === problemId);
+    if (!targetProblem) return;
+    return handleSetStatus(
+      sheetId,
+      problemId,
+      targetProblem.solved ? 'UNSOLVED' : 'SOLVED',
+      completedTopic
     );
+  };
 
-    if (isLive) {
-      try {
-        await progressApi.update(problemId, { notes: note });
-        showToast('Solution note saved.');
-      } catch (err) {
-        setSheets((prev) =>
-          prev.map((sheet) => {
-            if (sheet.id !== sheetId) return sheet;
-            return {
-              ...sheet,
-              problems: sheet.problems.map((p) =>
-                p.id === problemId ? { ...p, note: prevNote } : p
-              ),
-            };
-          })
-        );
-        showToast(err?.message || 'Could not save note. Please retry.');
-      }
-    } else {
+  const handleSaveNote = async (sheetId, problemId, note) => {
+    const prevNote =
+      sheets.find((s) => s.id === sheetId)?.problems.find((p) => p.id === problemId)?.note || '';
+
+    patchProblem(sheetId, problemId, { note });
+
+    if (!isLive) {
       showToast('Solution note saved locally.');
+      return;
+    }
+    try {
+      await progressApi.update(problemId, { notes: note });
+      showToast('Solution note saved.');
+    } catch (err) {
+      patchProblem(sheetId, problemId, { note: prevNote });
+      showToast(err?.message || 'Could not save note. Please retry.');
     }
   };
 
