@@ -21,7 +21,6 @@
 - **LinkedIn:** [Aryan Patel](https://www.linkedin.com/in/aryan-patel-470931430/)
 - **Report Issues / Feedback:** [GitHub Issues](https://github.com/Aryan-Patel-CSE/dsadeck/issues)
 - **Contact:** [aryanpatel291108@gmail.com](mailto:aryanpatel291108@gmail.com)
-- **Internal Documentation:** [PRODUCT.md](./PRODUCT.md) · [DESIGN.md](./DESIGN.md)
 - **Codebase Shortcuts:** [Frontend App](./frontend/) · [Backend API](./backend/) · [Sheet Datasets](./backend/src/data/) · [Express App](./backend/src/app.js)
 
 ### Sections
