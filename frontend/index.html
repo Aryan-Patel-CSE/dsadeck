@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DSADeck — DSA Sheets & Algorithm Mastery Tracker</title>
+    <meta
+      name="description"
+      content="Master curated DSA sheets including Kunal Kushwaha Java DSA, Striver A2Z, NeetCode 150, and Blind 75 with interactive progress tracking, topic mastery rings, and solution notes at dsadeck.dev."
+    />
+    <meta property="og:title" content="DSADeck — Decode Algorithms. Master Every Sheet." />
+    <meta property="og:description" content="A focused DSA mastery tracker with activity heatmaps, topic mastery rings, Anime.js interactions, and personal solution notes." />
+    <meta property="og:url" content="https://dsadeck.dev" />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#0B0F0E" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+      try {
+        const stored = localStorage.getItem('algoflow-theme');
+        if (stored === 'light' || stored === 'dark') {
+          document.documentElement.setAttribute('data-theme', stored);
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

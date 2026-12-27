@@ -1,0 +1,208 @@
+import React, { useEffect, useRef } from 'react';
+import { animate, stagger } from 'animejs';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowRight, Flame, CheckCircle2, Lock, PlayCircle } from 'lucide-react';
+import { HeroSection } from '../components/HeroSection.jsx';
+
+gsap.registerPlugin(ScrollTrigger);
+
+export const HomePage = ({
+  sheets,
+  totalSolved,
+  totalProblems,
+  streakDays,
+  isLive,
+  isAuthenticated,
+  lastSheetSlug,
+  onOpenSheet,
+}) => {
+  const gridRef = useRef(null);
+  const sectionRef = useRef(null);
+  const lastSheet = lastSheetSlug ? sheets.find((s) => s.slug === lastSheetSlug) : null;
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!sectionRef.current) return;
+
+    const ctx = gsap.context(() => {
+      gsap.from('.section-header', {
+        y: 28,
+        opacity: 0,
+        duration: 0.75,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          start: 'top 84%',
+          once: true,
+        },
+      });
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  const handleCardMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
+
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !gridRef.current) return;
+
+    const cards = gridRef.current.querySelectorAll('.sheet-card');
+    animate(cards, {
+      translateY: [22, 0],
+      opacity: [0, 1],
+      duration: 580,
+      delay: stagger(70),
+      ease: 'outExpo',
+    });
+
+    const fills = gridRef.current.querySelectorAll('.progress-fill');
+    fills.forEach((el, idx) => {
+      const target = el.getAttribute('data-pct') || '0';
+      animate(el, {
+        width: ['0%', `${target}%`],
+        duration: 720,
+        delay: 200 + idx * 65,
+        ease: 'outExpo',
+      });
+    });
+  }, [sheets]);
+
+  const scrollToSheets = () => {
+    document.getElementById('choose-sheet')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  return (
+    <main>
+      <HeroSection
+        totalSolved={totalSolved}
+        totalProblems={totalProblems}
+        streakDays={streakDays}
+        onJumpToWorkspace={scrollToSheets}
+        onJumpToSheets={scrollToSheets}
+      />
+
+      <section className="section" id="choose-sheet" ref={sectionRef} style={{ borderBottom: 'none' }}>
+        <div className="container">
+          <div className="section-header">
+            <div>
+              <h2 className="section-title">Choose one sheet to master</h2>
+              <p className="section-subtitle">
+                Every learner focuses best on one curated roadmap at a time. Select your track to open its dedicated workspace.
+              </p>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)' }}>
+              {lastSheet && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => onOpenSheet(lastSheet.slug)}
+                >
+                  <PlayCircle size={15} />
+                  Resume {lastSheet.shortTitle}
+                </button>
+              )}
+              <span className="streak-chip">
+                <Flame size={14} strokeWidth={2} />
+                {streakDays}-Day Streak
+              </span>
+            </div>
+          </div>
+
+          <div className="sheet-grid sheet-grid-five" ref={gridRef}>
+            {sheets.map((sheet) => {
+              const pct = Math.round(
+                (sheet.reportedSolved / Math.max(1, sheet.reportedTotal)) * 100
+              );
+
+              return (
+                <button
+                  key={sheet.id}
+                  type="button"
+                  className="sheet-card sheet-card-spotlight"
+                  onMouseMove={handleCardMouseMove}
+                  onClick={() => onOpenSheet(sheet.slug)}
+                >
+                  <div>
+                    <div className="sheet-card-top">
+                      <span className="badge badge-accent mono">{pct}% complete</span>
+                      <span className="mono" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
+                        {sheet.reportedTotal} problems
+                      </span>
+                    </div>
+
+                    <h3 className="sheet-card-title" style={{ marginTop: 'var(--space-4)' }}>
+                      {sheet.title}
+                    </h3>
+                    <p className="sheet-card-desc">{sheet.description}</p>
+                  </div>
+
+                  <div>
+                    <div className="progress-track" aria-label={`${pct}% completed`}>
+                      <div
+                        className="progress-fill"
+                        data-pct={pct}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="sheet-card-footer">
+                      <span>
+                        {sheet.reportedSolved} / {sheet.reportedTotal} solved
+                      </span>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          color: 'var(--accent)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {isAuthenticated ? (
+                          <>
+                            {isLive ? 'Open track' : 'Open sheet'}
+                            <ArrowRight size={13} />
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={12} />
+                            Sign in to open
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            style={{
+              marginTop: 'var(--space-8)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 'var(--space-5)',
+              color: 'var(--text-tertiary)',
+              fontSize: 'var(--text-xs)',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={14} style={{ color: 'var(--accent)' }} />
+              {sheets.length} curated interview sheets available
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={14} style={{ color: 'var(--accent)' }} />
+              {isLive ? 'Progress synced to your account' : 'Sign in anytime to sync progress across devices'}
+            </span>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+};

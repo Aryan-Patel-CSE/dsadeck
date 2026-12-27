@@ -1,0 +1,78 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import compression from 'compression';
+import { rateLimit } from 'express-rate-limit';
+
+import authRoutes from './modules/auth/auth.routes.js';
+import sheetsRoutes from './modules/sheets/sheets.routes.js';
+import progressRoutes from './modules/progress/progress.routes.js';
+import analyticsRoutes from './modules/analytics/analytics.routes.js';
+import integrationsRoutes from './modules/integrations/integrations.routes.js';
+import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
+
+const app = express();
+
+// Gzip compress JSON responses (dramatically shrinks large sheet payloads)
+app.use(compression());
+
+// Allow Google Sign-In popup communication
+app.use(
+  helmet({
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  })
+);
+
+const envOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+const allowedOrigins = Array.from(
+  new Set([...envOrigins, 'http://localhost:5173', 'http://localhost:5174'])
+);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+  })
+);
+
+
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many authentication requests. Please try again later.',
+  },
+});
+
+app.get('/health', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.use('/api/v1/auth', authLimiter, authRoutes);
+app.use('/api/v1/sheets', sheetsRoutes);
+app.use('/api/v1/progress', progressRoutes);
+app.use('/api/v1/analytics', analyticsRoutes);
+app.use('/api/v1/integrations', integrationsRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+export default app;
