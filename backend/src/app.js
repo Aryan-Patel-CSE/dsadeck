@@ -66,6 +66,8 @@ app.get('/health', (_req, res) => {
   });
 });
 
+app.set('trust proxy', 1);
+
 app.use('/api/v1/auth', authLimiter, authRoutes);
 app.use('/api/v1/sheets', sheetsRoutes);
 app.use('/api/v1/progress', progressRoutes);

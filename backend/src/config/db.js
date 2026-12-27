@@ -8,7 +8,7 @@ export const connectDB = async () => {
   }
 
   // Windows c-ares SRV lookup workaround for mongodb+srv://
-  if (uri.startsWith('mongodb+srv://')) {
+  if (process.platform === 'win32' && uri.startsWith('mongodb+srv://')) {
     try {
       dns.setServers(['8.8.8.8', '1.1.1.1']);
     } catch {
