@@ -2,6 +2,10 @@ import dns from 'node:dns';
 import mongoose from 'mongoose';
 
 export const connectDB = async () => {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
   const uri = process.env.MONGODB_URI;
   if (!uri) {
     throw new Error('MONGODB_URI is not defined in environment variables.');
@@ -29,6 +33,9 @@ export const connectDB = async () => {
       console.error(
         'Tip: Check MongoDB Atlas -> Network Access (add your current IP) or verify outbound TCP port 27017 is not blocked by your Wi-Fi/firewall.'
       );
+    }
+    if (process.env.VERCEL) {
+      throw error;
     }
     process.exit(1);
   }
