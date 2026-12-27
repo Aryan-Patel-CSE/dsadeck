@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Sun, Moon, Mail, Globe, CheckCircle2, LogIn, LogOut, User, Link2, Search } from 'lucide-react';
+import { Sun, Moon, Mail, Globe, CheckCircle2, LogIn, LogOut, User, Link2, Search, Github, Linkedin } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
 import { INITIAL_SHEETS, VELOCITY_DATA, generateHeatmapData } from './data/sheetsData.js';
@@ -692,23 +692,53 @@ export function App() {
 
             <div>
               <h4 style={{ fontSize: 'var(--text-sm)', fontWeight: 700, marginBottom: 'var(--space-3)' }}>
-                Contact
+                Connect
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                <a href="https://dsadeck.dev" className="nav-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <a
+                  href="https://dsadeck-nu.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="nav-link"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
                   <Globe size={14} />
-                  dsadeck.dev
+                  dsadeck-nu.vercel.app
                 </a>
-                <a href="mailto:hello@dsadeck.dev" className="nav-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <a
+                  href="mailto:aryanpatel291108@gmail.com"
+                  className="nav-link"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
                   <Mail size={14} />
-                  hello@dsadeck.dev
+                  aryanpatel291108@gmail.com
+                </a>
+                <a
+                  href="https://github.com/Aryan-Patel-CSE"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="nav-link"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  <Github size={14} />
+                  github.com/Aryan-Patel-CSE
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/aryan-patel-470931430/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="nav-link"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  <Linkedin size={14} />
+                  LinkedIn — Aryan Patel
                 </a>
               </div>
             </div>
           </div>
 
           <div className="footer-bottom">
-            <span>© 2026 DSADeck (dsadeck.dev). All rights reserved.</span>
+            <span>© 2026 DSADeck. Built by Aryan Patel.</span>
             <span>Structured algorithm mastery platform</span>
           </div>
         </div>

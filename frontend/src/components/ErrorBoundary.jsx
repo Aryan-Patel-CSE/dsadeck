@@ -42,8 +42,8 @@ export class ErrorBoundary extends React.Component {
                 <RefreshCw size={15} />
                 Reload workspace
               </button>
-              <a href="mailto:hello@dsadeck.dev" className="btn btn-secondary">
-                Contact hello@dsadeck.dev
+              <a href="mailto:aryanpatel291108@gmail.com" className="btn btn-secondary">
+                Contact aryanpatel291108@gmail.com
               </a>
             </div>
           </div>

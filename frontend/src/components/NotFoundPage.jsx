@@ -22,7 +22,7 @@ export const NotFoundPage = ({ path, onGoHome }) => (
           <ArrowLeft size={16} />
           Back to dashboard
         </button>
-        <a href="mailto:hello@dsadeck.dev" className="btn btn-secondary">
+        <a href="mailto:aryanpatel291108@gmail.com" className="btn btn-secondary">
           Report broken link
         </a>
       </div>
