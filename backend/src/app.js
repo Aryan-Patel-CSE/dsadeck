@@ -48,6 +48,15 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'DSADeck API is running.',
+    health: '/health',
+    api: '/api/v1',
+  });
+});
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
