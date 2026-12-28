@@ -1086,6 +1086,12 @@ button {
   color: var(--text-primary);
 }
 
+.problem-title-link:hover,
+.problem-row.solved .problem-title-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .company-tags {
   display: flex;
   flex-wrap: wrap;

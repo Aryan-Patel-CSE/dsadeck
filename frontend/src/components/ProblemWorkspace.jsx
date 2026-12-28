@@ -480,7 +480,15 @@ export const ProblemWorkspace = ({
                   <div className="revisit-card-main">
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span className="problem-title">{problem.title}</span>
+                        <a
+                          className="problem-title problem-title-link"
+                          href={problem.platformUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Open ${problem.title} on ${problem.platformLabel}`}
+                        >
+                          {problem.title}
+                        </a>
                         <span
                           className={`badge ${
                             problem.difficulty === 'EASY'
@@ -526,6 +534,17 @@ export const ProblemWorkspace = ({
                         <BookOpen size={14} />
                         Revision notes
                       </button>
+
+                      <a
+                        href={problem.platformUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-ghost"
+                        aria-label={`Open ${problem.title} on ${problem.platformLabel}`}
+                      >
+                        <span>{problem.platformLabel}</span>
+                        <ExternalLink size={14} />
+                      </a>
 
                       <button
                         type="button"
@@ -687,7 +706,15 @@ export const ProblemWorkspace = ({
                                 </button>
 
                                 <div className="problem-title-wrap">
-                                  <span className="problem-title">{problem.title}</span>
+                                  <a
+                                    className="problem-title problem-title-link"
+                                    href={problem.platformUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    aria-label={`Open ${problem.title} on ${problem.platformLabel}`}
+                                  >
+                                    {problem.title}
+                                  </a>
                                   {problem.companyTags.length > 0 && (
                                     <div className="company-tags">
                                       {problem.companyTags.map((company) => (
