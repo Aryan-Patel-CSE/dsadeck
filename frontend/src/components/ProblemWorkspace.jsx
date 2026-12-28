@@ -694,6 +694,10 @@ export const ProblemWorkspace = ({
                                 id={`prob-row-${problem.id}`}
                                 className={`problem-row ${problem.solved ? 'solved' : ''} ${isRevisit ? 'revisit' : ''} ${isHighlighted ? 'highlighted' : ''}`}
                                 key={problem.id}
+                                onClick={(e) => {
+                                  if (e.target.closest('button, a')) return;
+                                  handleToggle(e, problem);
+                                }}
                               >
                                 <button
                                   type="button"

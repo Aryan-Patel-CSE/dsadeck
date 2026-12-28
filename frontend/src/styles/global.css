@@ -1036,6 +1036,7 @@ button {
   padding: 0.9rem var(--space-6);
   border-top: 1px solid var(--border-hairline);
   transition: background-color 140ms ease;
+  cursor: pointer;
 }
 
 .problem-row:first-child {
