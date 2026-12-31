@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-import { animate } from 'animejs';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, Flame, CheckCircle2, PlayCircle } from 'lucide-react';
@@ -65,18 +64,6 @@ export const HomePage = ({
             trigger: gridRef.current,
             start: 'top 84%',
             once: true,
-          },
-          onStart: () => {
-            const fills = gridRef.current?.querySelectorAll('.progress-fill') || [];
-            fills.forEach((el, idx) => {
-              const target = el.getAttribute('data-pct') || '0';
-              animate(el, {
-                width: ['0%', `${target}%`],
-                duration: 760,
-                delay: 140 + idx * 60,
-                ease: 'outExpo',
-              });
-            });
           },
         });
       }
