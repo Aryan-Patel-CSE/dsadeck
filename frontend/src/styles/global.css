@@ -328,6 +328,37 @@ body::after {
   color: var(--accent);
 }
 
+.hero-line-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.hero-line-inner {
+  display: block;
+  animation: heroLineRise 720ms var(--ease-expo) backwards;
+}
+
+.hero-line-mask:nth-child(2) .hero-line-inner {
+  animation-delay: 110ms;
+}
+
+@keyframes heroLineRise {
+  from {
+    transform: translateY(104%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-line-inner {
+    animation: none;
+  }
+}
+
 .hero-lead {
   font-size: 1.075rem;
   color: var(--text-secondary);

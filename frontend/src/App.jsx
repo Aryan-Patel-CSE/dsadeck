@@ -145,7 +145,7 @@ export function App() {
     try {
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute('content', theme === 'dark' ? '#0B0F0E' : '#F6F7F5');
+        meta.setAttribute('content', theme === 'dark' ? '#090C12' : '#F5F7FA');
       }
     } catch {
       // Ignore storage errors

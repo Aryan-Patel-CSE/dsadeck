@@ -1,17 +1,18 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { animate, stagger } from 'animejs';
 import { GitBranch, ArrowDown } from 'lucide-react';
 
 const NODES = [
-  { id: 'n0', label: 'ROOT', x: 200, y: 42, depth: 0 },
-  { id: 'n1', label: 'L', x: 112, y: 116, depth: 1 },
-  { id: 'n2', label: 'R', x: 288, y: 116, depth: 1 },
-  { id: 'n3', label: 'LL', x: 64, y: 196, depth: 2 },
-  { id: 'n4', label: 'LR', x: 158, y: 196, depth: 2 },
-  { id: 'n5', label: 'RL', x: 242, y: 196, depth: 2 },
-  { id: 'n6', label: 'RR', x: 336, y: 196, depth: 2 },
-  { id: 'n7', label: 'DP', x: 122, y: 268, depth: 3 },
-  { id: 'n8', label: 'BFS', x: 196, y: 268, depth: 3 },
-  { id: 'n9', label: 'DFS', x: 284, y: 268, depth: 3 },
+  { id: 'n0', label: 'ROOT', x: 200, y: 42, depth: 0, parent: null },
+  { id: 'n1', label: 'L', x: 112, y: 116, depth: 1, parent: 'n0' },
+  { id: 'n2', label: 'R', x: 288, y: 116, depth: 1, parent: 'n0' },
+  { id: 'n3', label: 'LL', x: 64, y: 196, depth: 2, parent: 'n1' },
+  { id: 'n4', label: 'LR', x: 158, y: 196, depth: 2, parent: 'n1' },
+  { id: 'n5', label: 'RL', x: 242, y: 196, depth: 2, parent: 'n2' },
+  { id: 'n6', label: 'RR', x: 336, y: 196, depth: 2, parent: 'n2' },
+  { id: 'n7', label: 'DP', x: 122, y: 268, depth: 3, parent: 'n4' },
+  { id: 'n8', label: 'BFS', x: 196, y: 268, depth: 3, parent: 'n4' },
+  { id: 'n9', label: 'DFS', x: 284, y: 268, depth: 3, parent: 'n5' },
 ];
 
 const EDGES = [
@@ -28,8 +29,20 @@ const EDGES = [
 
 const ACTIVE_PATH = ['n0', 'n2', 'n5', 'n9'];
 
+function getAncestorPath(nodeId, nodeMap) {
+  const path = [];
+  let cur = nodeMap.get(nodeId);
+  while (cur) {
+    path.unshift(cur.id);
+    cur = cur.parent ? nodeMap.get(cur.parent) : null;
+  }
+  return path;
+}
+
 export const TreeLabyrinth = ({ scrollProgress }) => {
   const clamped = Math.max(0, Math.min(1, scrollProgress));
+  const [hoveredNodeId, setHoveredNodeId] = useState(null);
+  const svgRef = useRef(null);
 
   const nodeMap = useMemo(() => {
     const m = new Map();
@@ -37,7 +50,53 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
     return m;
   }, []);
 
+  // Concept 1: One-shot deterministic BST edge-draw on mount
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const baseEdges = svg.querySelectorAll('.bst-base-edge');
+    baseEdges.forEach((line) => {
+      const len = line.getTotalLength();
+      line.style.strokeDasharray = `${len}`;
+      line.style.strokeDashoffset = `${len}`;
+    });
+    animate(baseEdges, {
+      strokeDashoffset: 0,
+      duration: 620,
+      delay: stagger(45, { start: 120 }),
+      ease: 'outExpo',
+    });
+
+    const nodeEls = svg.querySelectorAll('.bst-node-group');
+    animate(nodeEls, {
+      opacity: [0, 1],
+      scale: [0.82, 1],
+      duration: 420,
+      delay: stagger(40, { start: 180 }),
+      ease: 'outExpo',
+    });
+  }, []);
+
+  const displayPath = useMemo(() => {
+    if (hoveredNodeId) return getAncestorPath(hoveredNodeId, nodeMap);
+    return ACTIVE_PATH;
+  }, [hoveredNodeId, nodeMap]);
+
   const traveler = useMemo(() => {
+    if (hoveredNodeId) {
+      const n = nodeMap.get(hoveredNodeId);
+      return {
+        x: n.x,
+        y: n.y,
+        stepIndex: n.depth,
+        activeNode: n,
+        segIndex: displayPath.length - 1,
+        localT: 1,
+      };
+    }
+
     const segments = ACTIVE_PATH.length - 1;
     const scaled = clamped * segments;
     const segIndex = Math.min(segments - 1, Math.floor(scaled));
@@ -54,7 +113,7 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
       segIndex,
       localT,
     };
-  }, [clamped, nodeMap]);
+  }, [clamped, nodeMap, hoveredNodeId, displayPath]);
 
   const rotateY = -8 + clamped * 18;
   const rotateX = 6 - clamped * 10;
@@ -67,7 +126,7 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
           transform: `rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`,
         }}
       >
-        {/* Back architectural plane */}
+        {/* Back translucent architectural plane */}
         <div className="labyrinth-plane-back" aria-hidden="true" />
 
         {/* Front floating glass telemetry badge */}
@@ -82,18 +141,20 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
           <span className="labyrinth-status">
             <span className="status-dot" />
             <GitBranch size={13} strokeWidth={1.8} />
-            <span>DFS TRAVERSAL</span>
+            <span>{hoveredNodeId ? 'ANCESTOR PATH' : 'DFS TRAVERSAL'}</span>
           </span>
           <span>DEPTH {traveler.stepIndex} / 3</span>
         </div>
 
         <div className="labyrinth-svg-wrap">
           <svg
+            ref={svgRef}
             viewBox="0 0 400 305"
             width="100%"
             height="100%"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
+            onMouseLeave={() => setHoveredNodeId(null)}
           >
             <line x1="24" y1="42" x2="376" y2="42" stroke="var(--border-hairline)" strokeDasharray="3 5" />
             <line x1="24" y1="116" x2="376" y2="116" stroke="var(--border-hairline)" strokeDasharray="3 5" />
@@ -103,11 +164,13 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
             {EDGES.map(([a, b]) => {
               const from = nodeMap.get(a);
               const to = nodeMap.get(b);
-              const aIdx = ACTIVE_PATH.indexOf(a);
-              const bIdx = ACTIVE_PATH.indexOf(b);
+              const aIdx = displayPath.indexOf(a);
+              const bIdx = displayPath.indexOf(b);
               const onPath = aIdx !== -1 && bIdx === aIdx + 1;
               const edgeProgress = !onPath
                 ? 0
+                : hoveredNodeId
+                ? 1
                 : aIdx < traveler.segIndex
                 ? 1
                 : aIdx === traveler.segIndex
@@ -117,6 +180,7 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
               return (
                 <g key={`${a}-${b}`}>
                   <line
+                    className="bst-base-edge"
                     x1={from.x}
                     y1={from.y}
                     x2={to.x}
@@ -159,10 +223,16 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
             />
 
             {NODES.map((node) => {
-              const pathIdx = ACTIVE_PATH.indexOf(node.id);
-              const visited = pathIdx !== -1 && pathIdx <= traveler.stepIndex;
+              const pathIdx = displayPath.indexOf(node.id);
+              const visited =
+                pathIdx !== -1 && (hoveredNodeId ? true : pathIdx <= traveler.stepIndex);
               return (
-                <g key={node.id}>
+                <g
+                  key={node.id}
+                  className="bst-node-group"
+                  style={{ cursor: 'pointer', transformOrigin: `${node.x}px ${node.y}px` }}
+                  onMouseEnter={() => setHoveredNodeId(node.id)}
+                >
                   <circle
                     cx={node.x}
                     cy={node.y}
@@ -190,7 +260,7 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
 
         <div className="labyrinth-footer">
           <span>
-            PATH: {ACTIVE_PATH.slice(0, traveler.stepIndex + 1).map((id) => nodeMap.get(id)?.label).join(' → ')}
+            PATH: {displayPath.slice(0, hoveredNodeId ? displayPath.length : traveler.stepIndex + 1).map((id) => nodeMap.get(id)?.label).join(' → ')}
           </span>
           <span className="labyrinth-scroll-cue" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <ArrowDown size={12} />

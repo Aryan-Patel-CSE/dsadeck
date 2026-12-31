@@ -88,14 +88,14 @@ export const ShareProgressModal = ({ isOpen, onClose, sheet, streakDays, userNam
     const tok = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
 
-    const bgCanvas = tok('--bg-canvas', isLight ? '#F6F7F5' : '#0B0F0E');
-    const bgSubtle = tok('--bg-subtle', isLight ? '#EAEEE9' : '#18211F');
-    const borderStrong = tok('--border-strong', isLight ? 'rgba(17,24,23,0.18)' : 'rgba(236,244,242,0.14)');
-    const textPrimary = tok('--text-primary', isLight ? '#111817' : '#ECF4F2');
-    const textSecondary = tok('--text-secondary', isLight ? '#435250' : '#9CB0AB');
-    const textTertiary = tok('--text-tertiary', isLight ? '#51615E' : '#889B96');
-    const accent = tok('--accent', isLight ? '#0F766E' : '#2DD4BF');
-    const accentGlow = tok('--accent-soft', 'rgba(45, 212, 191, 0.20)');
+    const bgCanvas = tok('--bg-canvas', isLight ? '#F5F7FA' : '#090C12');
+    const bgSubtle = tok('--bg-subtle', isLight ? '#E8EDF4' : '#161E2E');
+    const borderStrong = tok('--border-strong', isLight ? 'rgba(15,23,42,0.18)' : 'rgba(238,242,248,0.14)');
+    const textPrimary = tok('--text-primary', isLight ? '#0F172A' : '#EEF2F8');
+    const textSecondary = tok('--text-secondary', isLight ? '#415069' : '#98A6BD');
+    const textTertiary = tok('--text-tertiary', isLight ? '#536480' : '#8496B2');
+    const accent = tok('--accent', isLight ? '#2656C4' : '#5B8DEF');
+    const accentGlow = tok('--accent-soft', 'rgba(91, 141, 239, 0.20)');
     const diffEasy = tok('--diff-easy', '#4ADE80');
     const diffMed = tok('--diff-medium', '#FBBF24');
     const diffHard = tok('--diff-hard', '#F87171');

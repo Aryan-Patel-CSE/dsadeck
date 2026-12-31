@@ -62,9 +62,12 @@ export const HeroSection = ({
                 transform: `translateY(${titleShift.toFixed(1)}px) scale(${titleScale.toFixed(3)})`,
               }}
             >
-              DECODE ALGORITHMS.
-              <br />
-              <span className="hero-title-accent">MASTER EVERY SHEET.</span>
+              <span className="hero-line-mask">
+                <span className="hero-line-inner">DECODE ALGORITHMS.</span>
+              </span>
+              <span className="hero-line-mask">
+                <span className="hero-line-inner hero-title-accent">MASTER EVERY SHEET.</span>
+              </span>
             </h1>
 
             <p className="hero-lead hero-reveal">
