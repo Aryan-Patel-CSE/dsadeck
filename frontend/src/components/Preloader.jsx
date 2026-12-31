@@ -66,11 +66,11 @@ export const Preloader = ({ onDone }) => {
     const timer = window.setTimeout(() => {
       animate(overlayEl, {
         opacity: [1, 0],
-        duration: 200,
+        duration: 180,
         ease: 'outExpo',
         onComplete: () => onDone(),
       });
-    }, 380);
+    }, 240);
 
     return () => window.clearTimeout(timer);
   }, [onDone]);

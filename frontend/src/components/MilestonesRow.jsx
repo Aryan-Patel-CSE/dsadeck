@@ -55,7 +55,7 @@ export const MilestonesRow = ({ sheet, streakDays }) => {
                 <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: m.unlocked ? 'var(--text-primary)' : 'var(--text-tertiary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {m.label}
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)' }}>
+                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
                   {m.detail}
                 </div>
               </div>

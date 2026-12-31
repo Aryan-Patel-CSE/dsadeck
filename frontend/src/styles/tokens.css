@@ -38,6 +38,10 @@
 
 /* Light theme */
 :root[data-theme='light'] {
+  color-scheme: light;
+  --bg-backdrop: rgba(11, 15, 14, 0.48);
+  --surface-highlight: rgba(255, 255, 255, 0.72);
+  --blueprint-dot: rgba(17, 24, 23, 0.09);
   --bg-canvas: #F6F7F5;
   --bg-canvas-gradient: radial-gradient(circle at 82% 12%, rgba(13, 148, 136, 0.06), transparent 48%),
                         linear-gradient(180deg, #F6F7F5 0%, #EFF2EE 100%);
@@ -50,7 +54,7 @@
 
   --text-primary: #111817;
   --text-secondary: #435250;
-  --text-tertiary: #637370;
+  --text-tertiary: #51615E;
 
   --accent: #0F766E;
   --accent-bright: #0D9488;
@@ -80,6 +84,10 @@
 
 /* Dark theme */
 :root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-backdrop: rgba(0, 0, 0, 0.62);
+  --surface-highlight: rgba(255, 255, 255, 0.065);
+  --blueprint-dot: rgba(236, 244, 242, 0.09);
   --bg-canvas: #0B0F0E;
   --bg-canvas-gradient: radial-gradient(circle at 80% 10%, rgba(45, 212, 191, 0.07), transparent 46%),
                         linear-gradient(180deg, #0B0F0E 0%, #0E1413 100%);
@@ -92,7 +100,7 @@
 
   --text-primary: #ECF4F2;
   --text-secondary: #9CB0AB;
-  --text-tertiary: #6E827D;
+  --text-tertiary: #889B96;
 
   --accent: #2DD4BF;
   --accent-bright: #14B8A6;

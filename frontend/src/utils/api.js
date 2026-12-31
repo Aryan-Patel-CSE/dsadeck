@@ -1,28 +1,26 @@
+import { readStorageWithLegacy, removeStorageWithLegacy, writeStorage } from './brand.js';
+
 const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
-const ACCESS_KEY = 'algoflow-access-token';
-const REFRESH_KEY = 'algoflow-refresh-token';
-const USER_KEY = 'algoflow-user-cache';
+const ACCESS_KEY = 'dsadeck-access-token';
+const REFRESH_KEY = 'dsadeck-refresh-token';
+const USER_KEY = 'dsadeck-user-cache';
+
+const LEGACY_ACCESS_KEY = 'algoflow-access-token';
+const LEGACY_REFRESH_KEY = 'algoflow-refresh-token';
+const LEGACY_USER_KEY = 'algoflow-user-cache';
 
 export function getAccessToken() {
-  try {
-    return localStorage.getItem(ACCESS_KEY);
-  } catch {
-    return null;
-  }
+  return readStorageWithLegacy(ACCESS_KEY, LEGACY_ACCESS_KEY);
 }
 
 export function getRefreshToken() {
-  try {
-    return localStorage.getItem(REFRESH_KEY);
-  } catch {
-    return null;
-  }
+  return readStorageWithLegacy(REFRESH_KEY, LEGACY_REFRESH_KEY);
 }
 
 export function getCachedUser() {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = readStorageWithLegacy(USER_KEY, LEGACY_USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -30,31 +28,19 @@ export function getCachedUser() {
 }
 
 export function saveCachedUser(user) {
-  try {
-    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-    else localStorage.removeItem(USER_KEY);
-  } catch {
-    // Ignore storage errors
-  }
+  if (user) writeStorage(USER_KEY, JSON.stringify(user));
+  else removeStorageWithLegacy(USER_KEY, LEGACY_USER_KEY);
 }
 
 export function saveTokens({ accessToken, refreshToken }) {
-  try {
-    if (accessToken) localStorage.setItem(ACCESS_KEY, accessToken);
-    if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
-  } catch {
-    // Ignore storage errors
-  }
+  if (accessToken) writeStorage(ACCESS_KEY, accessToken);
+  if (refreshToken) writeStorage(REFRESH_KEY, refreshToken);
 }
 
 export function clearTokens() {
-  try {
-    localStorage.removeItem(ACCESS_KEY);
-    localStorage.removeItem(REFRESH_KEY);
-    localStorage.removeItem(USER_KEY);
-  } catch {
-    // Ignore storage errors
-  }
+  removeStorageWithLegacy(ACCESS_KEY, LEGACY_ACCESS_KEY);
+  removeStorageWithLegacy(REFRESH_KEY, LEGACY_REFRESH_KEY);
+  removeStorageWithLegacy(USER_KEY, LEGACY_USER_KEY);
 }
 
 let refreshPromise = null;
@@ -112,8 +98,9 @@ export async function apiRequest(path, options = {}, retry = true) {
   } catch {
     throw {
       message: 'Could not reach the DSADeck API server.',
-      recovery:
-        'Start the backend server with "npm run dev" inside /backend, or continue exploring in local preview mode.',
+      recovery: import.meta.env.DEV
+        ? 'Start the backend server with "npm run dev" inside /backend, or continue exploring in local preview mode.'
+        : 'Check your internet connection and try again in a moment.',
       status: 0,
     };
   }

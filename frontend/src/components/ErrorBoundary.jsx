@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { BRAND } from '../utils/brand.js';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -42,8 +43,8 @@ export class ErrorBoundary extends React.Component {
                 <RefreshCw size={15} />
                 Reload workspace
               </button>
-              <a href="mailto:aryanpatel291108@gmail.com" className="btn btn-secondary">
-                Contact aryanpatel291108@gmail.com
+              <a href={`mailto:${BRAND.email}`} className="btn btn-secondary">
+                Contact {BRAND.email}
               </a>
             </div>
           </div>

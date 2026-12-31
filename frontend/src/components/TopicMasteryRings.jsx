@@ -63,6 +63,7 @@ export const TopicMasteryRings = ({ metrics, sheetKey }) => {
                   r={r}
                   stroke="var(--bg-subtle)"
                   strokeWidth="9"
+                  strokeDasharray="2 4"
                 />
                 <circle
                   className="ring-progress"

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from 'animejs';
 import { TrendingUp, Award } from 'lucide-react';
 
-export const VelocityChart = ({ heatmapDays = [], fallbackData = [] }) => {
+export const VelocityChart = ({ heatmapDays = [], fallbackData = [], isLive = false }) => {
   const pathRef = useRef(null);
   const [hoveredIdx, setHoveredIdx] = useState(null);
 
@@ -84,7 +84,7 @@ export const VelocityChart = ({ heatmapDays = [], fallbackData = [] }) => {
             Solving Velocity
           </h3>
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: 4 }}>
-            Live 8-week pace computed from your activity calendar
+            {isLive ? 'Live' : 'Sample'} 8-week pace computed from your {isLive ? 'synced' : 'preview'} activity calendar
           </p>
         </div>
 
@@ -142,6 +142,8 @@ export const VelocityChart = ({ heatmapDays = [], fallbackData = [] }) => {
             onFocus={() => setHoveredIdx(idx)}
             onBlur={() => setHoveredIdx(null)}
             tabIndex={0}
+            role="img"
+            aria-label={`${pt.label} (${pt.range}): ${pt.solved} solved`}
           >
             {/* Larger invisible hit target */}
             <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
@@ -172,9 +174,10 @@ export const VelocityChart = ({ heatmapDays = [], fallbackData = [] }) => {
           className="heatmap-tooltip"
           style={{
             position: 'absolute',
-            right: 'var(--space-6)',
-            top: 'var(--space-6)',
-            left: 'auto',
+            left: `clamp(12px, ${(hovered.x / 640) * 100}%, calc(100% - 196px))`,
+            top: `max(64px, calc(${(hovered.y / 176) * 100}% - 12px))`,
+            right: 'auto',
+            pointerEvents: 'none',
           }}
         >
           <div className="mono" style={{ fontWeight: 600 }}>

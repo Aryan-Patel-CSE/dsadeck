@@ -1,5 +1,6 @@
 import React from 'react';
 import { Compass, ArrowLeft } from 'lucide-react';
+import { BRAND } from '../utils/brand.js';
 
 export const NotFoundPage = ({ path, onGoHome }) => (
   <main className="container" style={{ paddingBlock: 'var(--space-16)' }}>
@@ -20,9 +21,9 @@ export const NotFoundPage = ({ path, onGoHome }) => (
       <div style={{ display: 'flex', gap: 'var(--space-3)', marginTop: 'var(--space-2)' }}>
         <button type="button" className="btn btn-primary" onClick={onGoHome}>
           <ArrowLeft size={16} />
-          Back to dashboard
+          Back to Sheets
         </button>
-        <a href="mailto:aryanpatel291108@gmail.com" className="btn btn-secondary">
+        <a href={`mailto:${BRAND.email}`} className="btn btn-secondary">
           Report broken link
         </a>
       </div>

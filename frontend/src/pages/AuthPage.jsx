@@ -126,6 +126,14 @@ export const AuthPage = ({
     };
 
     if (!renderGoogleButton()) {
+      // Lazy-load Google Identity Services only when GOOGLE_CLIENT_ID is configured
+      if (!document.querySelector('script[src="https://accounts.google.com/gsi/client"]')) {
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
       let attempts = 0;
       pollTimer = window.setInterval(() => {
         attempts += 1;
@@ -256,7 +264,7 @@ export const AuthPage = ({
         <div className="auth-visual-top auth-reveal">
           <button type="button" className="btn btn-ghost" onClick={onBack} style={{ paddingLeft: 0 }}>
             <ArrowLeft size={16} />
-            Back to home
+            Back to Sheets
           </button>
         </div>
 
@@ -346,6 +354,16 @@ export const AuthPage = ({
       {/* Right Interactive Auth Form */}
       <section className="auth-form-pane">
         <div className="auth-form-card auth-reveal">
+          <button
+            type="button"
+            className="btn btn-ghost auth-mobile-back"
+            onClick={onBack}
+            style={{ paddingLeft: 0, marginBottom: 'var(--space-4)' }}
+          >
+            <ArrowLeft size={16} />
+            Back to Sheets
+          </button>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', marginBottom: 'var(--space-5)' }}>
             <DSADeckEmblem size={34} />
             <div>
@@ -431,28 +449,10 @@ export const AuthPage = ({
             </div>
           )}
 
-          {(mode === 'login' || mode === 'register') && (
+          {(mode === 'login' || mode === 'register') && GOOGLE_CLIENT_ID && (
             <>
               <div className="auth-google-wrap">
-                {GOOGLE_CLIENT_ID ? (
-                  <div ref={googleBtnRef} className="auth-google-gsi" />
-                ) : (
-                  <button
-                    type="button"
-                    className="auth-google-btn"
-                    disabled={loading}
-                    onClick={() =>
-                      setError({
-                        message: 'Google Sign-In needs a Google OAuth Client ID.',
-                        recovery:
-                          'Add GOOGLE_CLIENT_ID to backend/.env and VITE_GOOGLE_CLIENT_ID to frontend/.env, then restart both servers.',
-                      })
-                    }
-                  >
-                    <GoogleIcon />
-                    <span>{mode === 'login' ? 'Sign in with Google' : 'Sign up with Google'}</span>
-                  </button>
-                )}
+                <div ref={googleBtnRef} className="auth-google-gsi" />
               </div>
 
               <div className="auth-divider" aria-hidden="true">
@@ -468,7 +468,7 @@ export const AuthPage = ({
                 <input
                   type="text"
                   className="input auth-input"
-                  placeholder="Aryan Sharma"
+                  placeholder="Alex Rivera"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -504,6 +504,20 @@ export const AuthPage = ({
                   onChange={(e) => setResetToken(e.target.value)}
                   required
                 />
+                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
+                  Check your inbox (and spam folder). Need another?{' '}
+                  <button
+                    type="button"
+                    className="auth-forgot-link"
+                    onClick={() => {
+                      setMode('forgot');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                  >
+                    Request a new token
+                  </button>
+                </span>
               </label>
             )}
 
@@ -557,12 +571,17 @@ export const AuthPage = ({
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
+                {(mode === 'register' || mode === 'reset') && (
+                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
+                    Minimum 6 characters.
+                  </span>
+                )}
               </label>
             )}
 
             <button
               type="submit"
-              className="btn btn-primary auth-submit auth-field"
+              className="btn btn-primary auth-submit"
               disabled={loading}
             >
               {mode === 'login' ? (

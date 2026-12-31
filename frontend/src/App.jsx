@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Sun, Moon, Mail, Globe, CheckCircle2, LogIn, LogOut, User, Link2, Search, Github, Linkedin } from 'lucide-react';
+import { Sun, Moon, Mail, Globe, CheckCircle2, AlertCircle, LogIn, LogOut, User, Link2, Search, Github, Linkedin, ChevronDown, X } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
 import { INITIAL_SHEETS, VELOCITY_DATA, generateHeatmapData } from './data/sheetsData.js';
@@ -21,15 +21,37 @@ import {
 import { DSADeckEmblem } from './components/ui/Icons.jsx';
 import { Preloader } from './components/Preloader.jsx';
 import { HomePage } from './pages/HomePage.jsx';
-import { SheetDetailPage } from './pages/SheetDetailPage.jsx';
-import { AuthPage } from './pages/AuthPage.jsx';
 import { NotFoundPage } from './components/NotFoundPage.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
-import { LeetCodeSyncModal } from './components/LeetCodeSyncModal.jsx';
-import { CommandPalette } from './components/CommandPalette.jsx';
+import { WorkspaceSkeleton } from './components/LoadingSkeleton.jsx';
+import { BRAND, SHORTCUT_KBD, SHORTCUT_LABEL, readStorageWithLegacy, writeStorage } from './utils/brand.js';
 
-const STORAGE_KEY = 'algoflow-sheets-v2';
-const LAST_SHEET_KEY = 'algoflow-last-sheet-v1';
+const SheetDetailPage = lazy(() =>
+  import('./pages/SheetDetailPage.jsx').then((m) => ({ default: m.SheetDetailPage }))
+);
+const AuthPage = lazy(() =>
+  import('./pages/AuthPage.jsx').then((m) => ({ default: m.AuthPage }))
+);
+const LeetCodeSyncModal = lazy(() =>
+  import('./components/LeetCodeSyncModal.jsx').then((m) => ({ default: m.LeetCodeSyncModal }))
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette.jsx').then((m) => ({ default: m.CommandPalette }))
+);
+
+const STORAGE_KEY = 'dsadeck-sheets-v2';
+const LEGACY_STORAGE_KEY = 'algoflow-sheets-v2';
+const LAST_SHEET_KEY = 'dsadeck-last-sheet-v1';
+const LEGACY_LAST_SHEET_KEY = 'algoflow-last-sheet-v1';
+const SAFEGUARD_PREFIX = 'dsadeck-safeguard-dismissed-';
+
+const SHORT_TITLE_MAP = Object.fromEntries(
+  INITIAL_SHEETS.map((s) => [s.slug, s.shortTitle])
+);
+
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function inferPlatformLabel(url = '') {
   if (url.toLowerCase().includes('geeksforgeeks') || url.toLowerCase().includes('gfg')) {
@@ -61,7 +83,7 @@ function normalizeTopicsToProblems(topics = []) {
 
 function loadInitialSheets() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readStorageWithLegacy(STORAGE_KEY, LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length === INITIAL_SHEETS.length) return parsed;
@@ -87,26 +109,40 @@ export function App() {
   const [pendingSheetSlug, setPendingSheetSlug] = useState(null);
   const [lcModalOpen, setLcModalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = React.useRef(null);
+  const accountTriggerRef = React.useRef(null);
+  const toastTimerRef = React.useRef(null);
   const [focusedProblemId, setFocusedProblemId] = useState(null);
   const [lastSheetSlug, setLastSheetSlug] = useState(() => {
-    try {
-      return localStorage.getItem(LAST_SHEET_KEY) || null;
-    } catch {
-      return null;
-    }
+    return readStorageWithLegacy(LAST_SHEET_KEY, LEGACY_LAST_SHEET_KEY) || null;
   });
 
   const [sheets, setSheets] = useState(loadInitialSheets);
   const [heatmapDays, setHeatmapDays] = useState(() => generateHeatmapData());
   const [streakDays, setStreakDays] = useState(24);
-  const [showSafeguard, setShowSafeguard] = useState(true);
+  const [showSafeguard, setShowSafeguard] = useState(() => {
+    try {
+      return localStorage.getItem(`${SAFEGUARD_PREFIX}${getTodayKey()}`) !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [toast, setToast] = useState(null);
+  const [navScrolled, setNavScrolled] = useState(false);
   const [pathname, setPathname] = useState(window.location.pathname || '/');
 
   useEffect(() => {
+    const onScroll = () => setNavScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    writeStorage('dsadeck-theme', theme);
     try {
-      localStorage.setItem('algoflow-theme', theme);
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
         meta.setAttribute('content', theme === 'dark' ? '#0B0F0E' : '#F6F7F5');
@@ -159,11 +195,39 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const showToast = useCallback((msg) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 3400);
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onMouseDown = (e) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setAccountMenuOpen(false);
+        accountTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  const showToast = useCallback((msg, variant = 'success') => {
+    const resolvedVariant =
+      variant === 'error' ||
+      /unable|could not|failed|error/i.test(String(msg || ''))
+        ? 'error'
+        : variant;
+    setToast({ message: msg, variant: resolvedVariant });
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev?.message === msg ? null : prev));
+    }, 3600);
   }, []);
 
   const navigate = useCallback((to) => {
@@ -171,7 +235,7 @@ export function App() {
       window.history.pushState({}, '', to);
     }
     setPathname(to);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   }, []);
 
   const refreshAnalytics = useCallback(async () => {
@@ -222,7 +286,7 @@ export function App() {
           id: s.id,
           slug: s.slug,
           title: s.title,
-          shortTitle: s.title.replace(/ DSA Sheet| Bootcamp/gi, '').trim(),
+          shortTitle: SHORT_TITLE_MAP[s.slug] || s.title.replace(/ DSA Sheet| Bootcamp/gi, '').trim(),
           author: 'DSADeck Curated',
           description: s.description,
           reportedSolved: s.solvedCount,
@@ -281,7 +345,9 @@ export function App() {
           }
         })
         .catch(() => {
-          // Silent background sync failure
+          if (!isCancelled()) {
+            showToast('Background LeetCode sync failed — retry manually from the LeetCode dialog.');
+          }
         });
     },
     [loadLiveWorkspace, showToast]
@@ -364,17 +430,8 @@ export function App() {
   };
 
   const handleOpenSheet = (slug) => {
-    try {
-      localStorage.setItem(LAST_SHEET_KEY, slug);
-    } catch {
-      // Ignore storage errors
-    }
+    writeStorage(LAST_SHEET_KEY, slug);
     setLastSheetSlug(slug);
-    if (!user) {
-      setPendingSheetSlug(slug);
-      navigate('/auth');
-      return;
-    }
     navigate(`/sheets/${slug}`);
   };
 
@@ -423,6 +480,7 @@ export function App() {
 
     if (completedTopic) showToast('Topic mastered — 100% completed.');
     else if (nextStatus === 'REVISIT') showToast('Added to Revisit Queue.');
+    else if (prevStatus === 'REVISIT') showToast('Removed from Revisit Queue.');
 
     if (!isLive) return;
     try {
@@ -466,24 +524,13 @@ export function App() {
     }
   };
 
-  // Protect /sheets/:slug routes: redirect unauthenticated visitors to /auth
-  useEffect(() => {
-    const match = pathname.match(/^\/sheets\/([^/]+)$/);
-    if (!match) return;
-    if (!user && !getAccessToken()) {
-      setPendingSheetSlug(decodeURIComponent(match[1]));
-      navigate('/auth');
-    }
-  }, [pathname, user, navigate]);
-
-  // Multi-page routing
+  // Multi-page routing (unauthenticated visitors can explore sheets in local preview mode)
   const isHome = pathname === '/' || pathname === '/index.html';
   const isAuth = pathname === '/auth' || pathname === '/login' || pathname === '/signup';
   const sheetMatch = pathname.match(/^\/sheets\/([^/]+)$/);
-  const matchedSheet =
-    sheetMatch && user
-      ? sheets.find((s) => s.slug === decodeURIComponent(sheetMatch[1]))
-      : null;
+  const matchedSheet = sheetMatch
+    ? sheets.find((s) => s.slug === decodeURIComponent(sheetMatch[1]))
+    : null;
 
   const pendingSheetTitle = pendingSheetSlug
     ? sheets.find((s) => s.slug === pendingSheetSlug)?.title || 'your selected sheet'
@@ -493,19 +540,21 @@ export function App() {
   if (isAuth) {
     return (
       <ErrorBoundary>
-        <AuthPage
-          initialMode={pathname === '/signup' ? 'register' : 'login'}
-          redirectNotice={
-            pendingSheetTitle
-              ? `Sign in or create an account to open ${pendingSheetTitle}.`
-              : null
-          }
-          onAuthenticated={handleAuthenticated}
-          onBack={() => {
-            setPendingSheetSlug(null);
-            navigate('/');
-          }}
-        />
+        <Suspense fallback={<WorkspaceSkeleton />}>
+          <AuthPage
+            initialMode={pathname === '/signup' ? 'register' : 'login'}
+            redirectNotice={
+              pendingSheetTitle
+                ? `Sign in or create an account to open ${pendingSheetTitle}.`
+                : null
+            }
+            onAuthenticated={handleAuthenticated}
+            onBack={() => {
+              setPendingSheetSlug(null);
+              navigate('/');
+            }}
+          />
+        </Suspense>
       </ErrorBoundary>
     );
   }
@@ -514,7 +563,10 @@ export function App() {
     <ErrorBoundary>
       {showPreloader && isHome && <Preloader onDone={() => setShowPreloader(false)} />}
 
-      <header className="site-nav">
+      <header className={`site-nav ${navScrolled ? 'scrolled' : ''}`}>
+        <a href="#main-content" className="skip-link">
+          Skip to content
+        </a>
         <div className="container site-nav-inner">
           <a
             href="/"
@@ -537,8 +589,25 @@ export function App() {
               Sheets
             </button>
             {matchedSheet && (
-              <span className="nav-link active" style={{ color: 'var(--accent)' }}>
-                {matchedSheet.shortTitle}
+              <div className="nav-sheet-switcher">
+                <select
+                  aria-label="Switch active sheet"
+                  className="nav-sheet-select"
+                  value={matchedSheet.slug}
+                  onChange={(e) => handleOpenSheet(e.target.value)}
+                >
+                  {sheets.map((s) => (
+                    <option key={s.id} value={s.slug}>
+                      {s.shortTitle}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={13} className="nav-sheet-caret" aria-hidden="true" />
+              </div>
+            )}
+            {isHydrating && !isLive && user && (
+              <span className="preview-pill" role="status">
+                Syncing account…
               </span>
             )}
           </nav>
@@ -548,12 +617,12 @@ export function App() {
               type="button"
               className="btn btn-secondary cmd-trigger-btn"
               onClick={() => setPaletteOpen(true)}
-              aria-label="Open command palette (Ctrl+K)"
-              title="Quick search (Ctrl+K)"
+              aria-label={`Open command palette (${SHORTCUT_LABEL})`}
+              title={`Quick search (${SHORTCUT_LABEL})`}
             >
               <Search size={14} />
               <span className="cmd-trigger-label">Search</span>
-              <kbd className="cmd-kbd">Ctrl K</kbd>
+              <kbd className="cmd-kbd">{SHORTCUT_KBD}</kbd>
             </button>
 
             <button
@@ -589,26 +658,49 @@ export function App() {
                     {user.leetcodeUsername ? `@${user.leetcodeUsername}` : 'LeetCode'}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary nav-user-btn"
-                  onClick={handleLogout}
-                  aria-label={`Sign out (${user.email})`}
-                  title={`Signed in as ${user.email}`}
-                >
-                  {user.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt=""
-                      className="nav-user-avatar"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <User size={15} />
+                <div className="account-menu-wrap" ref={accountMenuRef}>
+                  <button
+                    ref={accountTriggerRef}
+                    type="button"
+                    className="btn btn-secondary nav-user-btn"
+                    onClick={() => setAccountMenuOpen((prev) => !prev)}
+                    aria-expanded={accountMenuOpen}
+                    aria-haspopup="menu"
+                    aria-label={`Account menu (${user.email})`}
+                    title={`Signed in as ${user.email}`}
+                  >
+                    {user.avatarUrl ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt=""
+                        className="nav-user-avatar"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <User size={15} />
+                    )}
+                    <span className="nav-user-name">{user.name.split(' ')[0]}</span>
+                    <ChevronDown size={13} style={{ color: 'var(--text-tertiary)' }} />
+                  </button>
+
+                  {accountMenuOpen && (
+                    <div className="account-menu" role="menu">
+                      <div className="account-menu-email">{user.email}</div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="account-menu-item danger"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          handleLogout();
+                        }}
+                      >
+                        <LogOut size={14} />
+                        Sign out
+                      </button>
+                    </div>
                   )}
-                  <span className="nav-user-name">{user.name.split(' ')[0]}</span>
-                  <LogOut size={14} style={{ color: 'var(--text-tertiary)' }} />
-                </button>
+                </div>
               </>
             ) : (
               <button
@@ -624,6 +716,42 @@ export function App() {
         </div>
       </header>
 
+      {user && !isLive && !isHydrating && (
+        <div className="sync-retry-banner" role="alert">
+          <div className="container sync-retry-inner">
+            <span>Unable to sync with DSADeck servers. Showing cached or preview data.</span>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ height: 30, fontSize: 'var(--text-xs)' }}
+              onClick={loadLiveWorkspace}
+            >
+              Retry sync
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!user && matchedSheet && (
+        <div className="sync-retry-banner" role="status">
+          <div className="container sync-retry-inner">
+            <span>Preview mode — progress saves locally in this browser. Sign in to sync across devices.</span>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ height: 30, fontSize: 'var(--text-xs)' }}
+              onClick={() => {
+                setPendingSheetSlug(matchedSheet.slug);
+                navigate('/auth');
+              }}
+            >
+              Sign in to sync
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div id="main-content">
       {isHome ? (
         <HomePage
           sheets={sheets}
@@ -634,28 +762,36 @@ export function App() {
           isAuthenticated={Boolean(user)}
           lastSheetSlug={lastSheetSlug}
           onOpenSheet={handleOpenSheet}
+          onOpenSearch={() => setPaletteOpen(true)}
         />
       ) : matchedSheet ? (
-        <SheetDetailPage
-          sheet={matchedSheet}
-          heatmapDays={heatmapDays}
-          velocityData={VELOCITY_DATA}
-          streakDays={streakDays}
-          isLive={isLive}
-          isHydrating={isHydrating}
-          showSafeguard={showSafeguard}
-          userName={user?.name}
-          focusedProblemId={focusedProblemId}
-          onClearFocusedProblem={() => setFocusedProblemId(null)}
-          onDismissSafeguard={() => setShowSafeguard(false)}
-          onBackToSheets={() => navigate('/')}
-          onToggleSolved={handleToggleSolved}
-          onSetStatus={handleSetStatus}
-          onSaveNote={handleSaveNote}
-        />
+        <Suspense fallback={<WorkspaceSkeleton />}>
+          <SheetDetailPage
+            sheet={matchedSheet}
+            heatmapDays={heatmapDays}
+            velocityData={VELOCITY_DATA}
+            streakDays={streakDays}
+            isLive={isLive}
+            isHydrating={isHydrating}
+            showSafeguard={showSafeguard}
+            userName={user?.name}
+            focusedProblemId={focusedProblemId}
+            onClearFocusedProblem={() => setFocusedProblemId(null)}
+            onDismissSafeguard={() => {
+              setShowSafeguard(false);
+              writeStorage(`${SAFEGUARD_PREFIX}${getTodayKey()}`, '1');
+            }}
+            onBackToSheets={() => navigate('/')}
+            onToggleSolved={handleToggleSolved}
+            onSetStatus={handleSetStatus}
+            onSaveNote={handleSaveNote}
+            onNotify={showToast}
+          />
+        </Suspense>
       ) : (
         <NotFoundPage path={pathname} onGoHome={() => navigate('/')} />
       )}
+      </div>
 
       <footer className="site-footer">
         <div className="container">
@@ -696,25 +832,25 @@ export function App() {
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
                 <a
-                  href="https://dsadeck-nu.vercel.app/"
+                  href={BRAND.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="nav-link"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   <Globe size={14} />
-                  dsadeck-nu.vercel.app
+                  {BRAND.domain}
                 </a>
                 <a
-                  href="mailto:aryanpatel291108@gmail.com"
+                  href={`mailto:${BRAND.email}`}
                   className="nav-link"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   <Mail size={14} />
-                  aryanpatel291108@gmail.com
+                  {BRAND.email}
                 </a>
                 <a
-                  href="https://github.com/Aryan-Patel-CSE"
+                  href={BRAND.githubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="nav-link"
@@ -724,7 +860,7 @@ export function App() {
                   github.com/Aryan-Patel-CSE
                 </a>
                 <a
-                  href="https://www.linkedin.com/in/aryan-patel-470931430/"
+                  href={BRAND.linkedinUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="nav-link"
@@ -744,32 +880,61 @@ export function App() {
         </div>
       </footer>
 
-      <CommandPalette
-        isOpen={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        sheets={sheets}
-        theme={theme}
-        user={user}
-        onNavigate={navigate}
-        onOpenSheet={handleOpenSheet}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        onOpenLeetCode={() => setLcModalOpen(true)}
-        onJumpToProblem={handleJumpToProblem}
-      />
+      <Suspense fallback={null}>
+        {paletteOpen && (
+          <CommandPalette
+            isOpen={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            sheets={sheets}
+            theme={theme}
+            user={user}
+            onNavigate={navigate}
+            onOpenSheet={handleOpenSheet}
+            onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            onOpenLeetCode={() => setLcModalOpen(true)}
+            onJumpToProblem={handleJumpToProblem}
+          />
+        )}
 
-      {lcModalOpen && user && (
-        <LeetCodeSyncModal
-          user={user}
-          onClose={() => setLcModalOpen(false)}
-          onUserUpdated={setUser}
-          onSynced={handleLeetCodeSynced}
-        />
-      )}
+        {lcModalOpen && user && (
+          <LeetCodeSyncModal
+            user={user}
+            onClose={() => setLcModalOpen(false)}
+            onUserUpdated={setUser}
+            onSynced={handleLeetCodeSynced}
+          />
+        )}
+      </Suspense>
 
       {toast && (
-        <div role="status" className="toast-banner">
-          <CheckCircle2 size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-          <span>{toast}</span>
+        <div
+          role={toast.variant === 'error' ? 'alert' : 'status'}
+          className={`toast-banner ${toast.variant === 'error' ? 'toast-error' : ''}`}
+          onMouseEnter={() => {
+            if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+          }}
+          onMouseLeave={() => {
+            toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
+          }}
+        >
+          {toast.variant === 'error' ? (
+            <AlertCircle size={16} style={{ color: 'var(--diff-hard)', flexShrink: 0 }} />
+          ) : (
+            <CheckCircle2 size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+          )}
+          <span>{typeof toast === 'string' ? toast : toast.message}</span>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ padding: 2, marginLeft: 4 }}
+            aria-label="Dismiss notification"
+            onClick={() => {
+              if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+              setToast(null);
+            }}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
     </ErrorBoundary>

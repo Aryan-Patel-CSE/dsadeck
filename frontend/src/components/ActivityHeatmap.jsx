@@ -146,6 +146,32 @@ export const ActivityHeatmap = ({ days, streakDays, isLive = false }) => {
 
   const months = useMemo(() => buildMonthBlocks(days), [days]);
   const stats = useMemo(() => computeStats(days), [days]);
+  const flatDates = useMemo(() => {
+    const list = [];
+    months.forEach((m) =>
+      m.weeks.forEach((w) =>
+        w.forEach((d) => {
+          if (d?.date) list.push(d.date);
+        })
+      )
+    );
+    return list;
+  }, [months]);
+  const [focusedDate, setFocusedDate] = useState(null);
+  const activeTabDate = focusedDate && flatDates.includes(focusedDate)
+    ? focusedDate
+    : flatDates[flatDates.length - 1] || null;
+
+  const moveHeatFocus = (currentDate, delta) => {
+    const idx = flatDates.indexOf(currentDate);
+    if (idx === -1) return;
+    const nextDate = flatDates[Math.max(0, Math.min(flatDates.length - 1, idx + delta))];
+    if (!nextDate) return;
+    setFocusedDate(nextDate);
+    window.requestAnimationFrame(() => {
+      document.querySelector(`.lc-heatmap-cell[data-date="${nextDate}"]`)?.focus();
+    });
+  };
 
   return (
     <div className="analytics-panel lc-heatmap-panel">
@@ -153,7 +179,7 @@ export const ActivityHeatmap = ({ days, streakDays, isLive = false }) => {
         <div className="lc-heatmap-summary">
           <div className="lc-heatmap-headline">
             <span className="lc-heatmap-total">{stats.totalSubmissions}</span>
-            <span className="lc-heatmap-title">submissions in the past year</span>
+            <span className="lc-heatmap-title">problems solved in the past year</span>
             <span
               className="lc-heatmap-info"
               title={`Counted from your ${isLive ? 'synced' : 'preview'} daily solves across the last 12 months.`}
@@ -174,14 +200,14 @@ export const ActivityHeatmap = ({ days, streakDays, isLive = false }) => {
 
         <span className="streak-chip">
           <Flame size={14} strokeWidth={2} />
-          {streakDays}-Day Streak
+          {streakDays}-Day {isLive ? 'Streak' : 'Sample Streak'}
         </span>
       </div>
 
       <div className="lc-heatmap-scroll">
         <div
           className="lc-heatmap-months"
-          role="img"
+          role="region"
           aria-label="Monthly submission activity heatmap for the past year"
         >
           {months.map((month) => (
@@ -196,7 +222,15 @@ export const ActivityHeatmap = ({ days, streakDays, isLive = false }) => {
                           type="button"
                           className="lc-heatmap-cell"
                           data-level={day.level}
-                          aria-label={`${formatReadableDate(day.date)}: ${day.count} submission${day.count === 1 ? '' : 's'}`}
+                          data-date={day.date}
+                          tabIndex={day.date === activeTabDate ? 0 : -1}
+                          aria-label={`${formatReadableDate(day.date)}: ${day.count} problem${day.count === 1 ? '' : 's'} solved`}
+                          onKeyDown={(e) => {
+                            if (e.key === 'ArrowRight') { e.preventDefault(); moveHeatFocus(day.date, 7); }
+                            else if (e.key === 'ArrowLeft') { e.preventDefault(); moveHeatFocus(day.date, -7); }
+                            else if (e.key === 'ArrowDown') { e.preventDefault(); moveHeatFocus(day.date, 1); }
+                            else if (e.key === 'ArrowUp') { e.preventDefault(); moveHeatFocus(day.date, -1); }
+                          }}
                           onMouseEnter={(e) => {
                             const rect = e.currentTarget.getBoundingClientRect();
                             setHovered({ day, x: rect.left + rect.width / 2, y: rect.top - 8 });
@@ -242,17 +276,17 @@ export const ActivityHeatmap = ({ days, streakDays, isLive = false }) => {
           className="heatmap-tooltip"
           style={{
             left: Math.min(window.innerWidth - 196, Math.max(12, hovered.x)),
-            top: Math.max(12, hovered.y - 74),
+            top: hovered.y < 90 ? hovered.y + 24 : Math.max(12, hovered.y - 74),
           }}
         >
           <div style={{ color: 'var(--text-secondary)', marginBottom: 3 }}>
             <strong style={{ color: 'var(--text-primary)' }}>
-              {hovered.day.count} {hovered.day.count === 1 ? 'submission' : 'submissions'}
+              {hovered.day.count} {hovered.day.count === 1 ? 'problem' : 'problems'} solved
             </strong>{' '}
             on {formatReadableDate(hovered.day.date)}
           </div>
           {hovered.day.easy !== undefined && (
-            <div className="mono" style={{ display: 'flex', gap: 8, fontSize: '0.7rem', marginTop: 4 }}>
+            <div className="mono" style={{ display: 'flex', gap: 8, fontSize: 'var(--text-xs)', marginTop: 4 }}>
               <span style={{ color: 'var(--diff-easy)' }}>E:{hovered.day.easy}</span>
               <span style={{ color: 'var(--diff-medium)' }}>M:{hovered.day.medium}</span>
               <span style={{ color: 'var(--diff-hard)' }}>H:{hovered.day.hard}</span>

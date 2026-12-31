@@ -25,9 +25,11 @@ export const SheetDetailPage = ({
   onToggleSolved,
   onSetStatus,
   onSaveNote,
+  onNotify,
 }) => {
   const headerRef = useRef(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [pageTab, setPageTab] = useState('PROBLEMS'); // 'PROBLEMS' | 'ANALYTICS'
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -69,17 +71,51 @@ export const SheetDetailPage = ({
     });
 
     const ordered = ['Arrays', 'Trees', 'DP', 'Graphs'];
-    return ordered.map((label) => {
-      const entry = groups.get(label) || { solved: 0, total: 1 };
-      return {
-        id: label.toLowerCase(),
+    const buckets = ordered
+      .filter((label) => (groups.get(label)?.total || 0) > 0)
+      .map((label) => {
+        const entry = groups.get(label);
+        return {
+          id: label.toLowerCase(),
+          label,
+          solved: entry.solved,
+          total: entry.total,
+          percentage: Math.round((entry.solved / entry.total) * 100),
+        };
+      });
+
+    if (buckets.length > 0) return buckets;
+
+    // Fallback: top 4 largest topics in the active sheet
+    const topicTotals = new Map();
+    sheet.problems.forEach((p) => {
+      const cur = topicTotals.get(p.topic) || { solved: 0, total: 0 };
+      cur.total += 1;
+      if (p.solved) cur.solved += 1;
+      topicTotals.set(p.topic, cur);
+    });
+    return Array.from(topicTotals.entries())
+      .sort((a, b) => b[1].total - a[1].total)
+      .slice(0, 4)
+      .map(([label, entry]) => ({
+        id: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         label,
         solved: entry.solved,
         total: entry.total,
         percentage: Math.round((entry.solved / Math.max(1, entry.total)) * 100),
-      };
-    });
+      }));
   }, [sheet.problems]);
+
+  const countsPending = isHydrating || (sheet.problems.length === 0 && sheet.reportedSolved > 0);
+
+  const solvedToday = useMemo(() => {
+    if (!Array.isArray(heatmapDays) || heatmapDays.length === 0) return 0;
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayEntry = heatmapDays.find((d) => d?.date === todayKey);
+    return Number(todayEntry?.count) || 0;
+  }, [heatmapDays]);
+
+  const shouldShowSafeguard = showSafeguard && streakDays > 0 && solvedToday === 0;
 
   const diffCounts = useMemo(() => {
     const counts = { EASY: 0, MEDIUM: 0, HARD: 0 };
@@ -95,7 +131,7 @@ export const SheetDetailPage = ({
   return (
     <main>
       {/* Dedicated Sheet Hero Header */}
-      <section className="section" style={{ paddingTop: 'var(--space-8)', paddingBottom: 'var(--space-8)' }}>
+      <section className="section" style={{ paddingTop: 'var(--space-5)', paddingBottom: 'var(--space-5)' }}>
         <div className="container" ref={headerRef}>
           <div className="sheet-page-reveal" style={{ marginBottom: 'var(--space-5)' }}>
             <button type="button" className="btn btn-ghost" onClick={onBackToSheets} style={{ paddingLeft: 0 }}>
@@ -104,7 +140,7 @@ export const SheetDetailPage = ({
             </button>
           </div>
 
-          {showSafeguard && (
+          {shouldShowSafeguard && (
             <div className="safeguard-banner sheet-page-reveal" role="alert">
               <div className="safeguard-content">
                 <AlertTriangle size={18} strokeWidth={1.9} style={{ color: 'var(--accent)', flexShrink: 0 }} />
@@ -139,11 +175,16 @@ export const SheetDetailPage = ({
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)' }}>
               <span className="streak-chip">
                 <Flame size={14} strokeWidth={2} />
-                {streakDays}-Day Streak
+                {streakDays}-Day {isLive ? 'Streak' : 'Sample Streak'}
               </span>
-              <span className="badge" style={{ background: 'var(--bg-subtle)', color: 'var(--text-primary)' }}>
+              <span
+                className="badge"
+                style={{ background: 'var(--bg-subtle)', color: 'var(--text-primary)' }}
+                title="XP rewards: Easy 10 XP · Medium 25 XP · Hard 50 XP"
+              >
                 <Trophy size={12} style={{ color: 'var(--accent)' }} />
-                {rank.title} · <span className="mono">{xp} XP</span>
+                {countsPending ? '—' : `${rank.title} · `}
+                <span className="mono">{countsPending ? '— XP' : `${xp} XP`}</span>
               </span>
               <span
                 className="badge"
@@ -159,6 +200,8 @@ export const SheetDetailPage = ({
                 type="button"
                 className="btn btn-primary"
                 onClick={() => setShareOpen(true)}
+                disabled={countsPending}
+                title={countsPending ? 'Loading sheet counts…' : 'Share your sheet progress'}
               >
                 <Share2 size={15} />
                 Share progress
@@ -182,46 +225,66 @@ export const SheetDetailPage = ({
 
             <div className="sheet-diff-stats">
               <span>
-                <span className="mono" style={{ color: 'var(--diff-easy)', fontWeight: 600 }}>{diffCounts.EASY}</span>
+                <span className="mono" style={{ color: 'var(--diff-easy)', fontWeight: 600 }}>{countsPending ? '—' : diffCounts.EASY}</span>
                 <span style={{ color: 'var(--text-tertiary)', fontSize: 'var(--text-xs)' }}>Easy</span>
               </span>
               <span>
-                <span className="mono" style={{ color: 'var(--diff-medium)', fontWeight: 600 }}>{diffCounts.MEDIUM}</span>
+                <span className="mono" style={{ color: 'var(--diff-medium)', fontWeight: 600 }}>{countsPending ? '—' : diffCounts.MEDIUM}</span>
                 <span style={{ color: 'var(--text-tertiary)', fontSize: 'var(--text-xs)' }}>Medium</span>
               </span>
               <span>
-                <span className="mono" style={{ color: 'var(--diff-hard)', fontWeight: 600 }}>{diffCounts.HARD}</span>
+                <span className="mono" style={{ color: 'var(--diff-hard)', fontWeight: 600 }}>{countsPending ? '—' : diffCounts.HARD}</span>
                 <span style={{ color: 'var(--text-tertiary)', fontSize: 'var(--text-xs)' }}>Hard</span>
               </span>
               <span>
                 <span className="mono" style={{ color: 'var(--accent)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                   <Zap size={12} />
-                  {xp}
+                  {countsPending ? '—' : xp}
                 </span>
                 <span style={{ color: 'var(--text-tertiary)', fontSize: 'var(--text-xs)' }}>XP</span>
               </span>
             </div>
           </div>
 
-          <MilestonesRow sheet={sheet} streakDays={streakDays} />
-        </div>
-      </section>
-
-      {/* Sheet Analytics Suite */}
-      <section className="section" id="analytics">
-        <div className="container">
-          <div className="analytics-grid">
-            <div>
-              <ActivityHeatmap days={heatmapDays} streakDays={streakDays} isLive={isLive} />
-              <VelocityChart heatmapDays={heatmapDays} fallbackData={velocityData} />
-            </div>
-            <TopicMasteryRings metrics={ringMetrics} sheetKey={sheet.id} />
+          <div className="ws-tabs sheet-page-reveal" role="tablist" aria-label="Sheet view" style={{ marginTop: 'var(--space-6)', marginBottom: 0 }}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pageTab === 'PROBLEMS'}
+              className={`ws-tab ${pageTab === 'PROBLEMS' ? 'active' : ''}`}
+              onClick={() => setPageTab('PROBLEMS')}
+            >
+              Problems
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pageTab === 'ANALYTICS'}
+              className={`ws-tab ${pageTab === 'ANALYTICS' ? 'active' : ''}`}
+              onClick={() => setPageTab('ANALYTICS')}
+            >
+              Analytics &amp; Milestones
+            </button>
           </div>
         </div>
       </section>
 
-      {/* Full Interactive Problem Workspace */}
-      {isHydrating ? (
+      {pageTab === 'ANALYTICS' ? (
+        <section className="section" id="analytics" style={{ paddingTop: 'var(--space-6)' }}>
+          <div className="container">
+            <div className="analytics-grid" style={ringMetrics.length === 0 ? { gridTemplateColumns: '1fr' } : undefined}>
+              <div>
+                <ActivityHeatmap days={heatmapDays} streakDays={streakDays} isLive={isLive} />
+                <VelocityChart heatmapDays={heatmapDays} fallbackData={velocityData} isLive={isLive} />
+              </div>
+              {ringMetrics.length > 0 && (
+                <TopicMasteryRings metrics={ringMetrics} sheetKey={sheet.id} />
+              )}
+            </div>
+            <MilestonesRow sheet={sheet} streakDays={streakDays} />
+          </div>
+        </section>
+      ) : isHydrating ? (
         <DashboardSkeleton />
       ) : (
         <ProblemWorkspace
@@ -231,6 +294,7 @@ export const SheetDetailPage = ({
           onToggleSolved={onToggleSolved}
           onSetStatus={onSetStatus}
           onSaveNote={onSaveNote}
+          onNotify={onNotify}
         />
       )}
 

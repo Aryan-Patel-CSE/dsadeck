@@ -10,6 +10,8 @@ import {
   CornerDownLeft,
   Bookmark,
 } from 'lucide-react';
+import { useModalBehavior } from '../utils/useModalBehavior.js';
+import { SHORTCUT_KBD } from '../utils/brand.js';
 
 export const CommandPalette = ({
   isOpen,
@@ -26,6 +28,9 @@ export const CommandPalette = ({
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef(null);
+  const cardRef = useRef(null);
+
+  useModalBehavior(isOpen, onClose, cardRef);
 
   useEffect(() => {
     if (isOpen) {
@@ -159,14 +164,18 @@ export const CommandPalette = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="cmd-card">
+      <div className="cmd-card" ref={cardRef}>
         <div className="cmd-input-row">
           <Search size={17} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
           <input
             ref={inputRef}
             type="text"
             className="cmd-input"
-            placeholder="Jump to a sheet, problem, or action..."
+            placeholder={
+              sheets.some((s) => !s.problems || s.problems.length === 0)
+                ? 'Search commands, sheets & opened problems...'
+                : 'Jump to a sheet, problem, or action...'
+            }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search commands, sheets, and problems"
@@ -177,7 +186,12 @@ export const CommandPalette = ({
         <div className="cmd-list" role="listbox">
           {items.length === 0 ? (
             <div className="cmd-empty">
-              No matching commands, sheets, or problems for &ldquo;{query}&rdquo;.
+              <div>No matching commands, sheets, or problems for &ldquo;{query}&rdquo;.</div>
+              {sheets.some((s) => !s.problems || s.problems.length === 0) && (
+                <div style={{ marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
+                  Searching opened sheets only — open a sheet to index all of its problems.
+                </div>
+              )}
             </div>
           ) : (
             items.map((item, idx) => {
@@ -219,7 +233,7 @@ export const CommandPalette = ({
             <kbd className="cmd-kbd">↵</kbd> select
           </span>
           <span>
-            <kbd className="cmd-kbd">Ctrl K</kbd> toggle
+            <kbd className="cmd-kbd">{SHORTCUT_KBD}</kbd> toggle
           </span>
         </div>
       </div>

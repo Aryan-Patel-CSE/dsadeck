@@ -2,10 +2,19 @@ import React, { useEffect, useRef } from 'react';
 import { animate, stagger } from 'animejs';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, Flame, CheckCircle2, Lock, PlayCircle } from 'lucide-react';
+import { ArrowRight, Flame, CheckCircle2, PlayCircle } from 'lucide-react';
 import { HeroSection } from '../components/HeroSection.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
+
+const SHEET_TAGS = {
+  'blind-75': 'Sprint · 4 wks',
+  'neetcode-150': 'Core · 8 wks',
+  'striver-180': 'Interview · 6 wks',
+  'striver-sheet': 'Deep Track',
+  'kunal-kushwaha-java-dsa': 'Java Foundation',
+  'apna-college-375': 'Comprehensive',
+};
 
 export const HomePage = ({
   sheets,
@@ -16,6 +25,7 @@ export const HomePage = ({
   isAuthenticated,
   lastSheetSlug,
   onOpenSheet,
+  onOpenSearch,
 }) => {
   const gridRef = useRef(null);
   const sectionRef = useRef(null);
@@ -80,11 +90,13 @@ export const HomePage = ({
   return (
     <main>
       <HeroSection
+        sheetCount={sheets.length}
         totalSolved={totalSolved}
         totalProblems={totalProblems}
         streakDays={streakDays}
+        isLive={isLive}
         onJumpToWorkspace={scrollToSheets}
-        onJumpToSheets={scrollToSheets}
+        onOpenSearch={onOpenSearch}
       />
 
       <section className="section" id="choose-sheet" ref={sectionRef} style={{ borderBottom: 'none' }}>
@@ -107,14 +119,17 @@ export const HomePage = ({
                   Resume {lastSheet.shortTitle}
                 </button>
               )}
+              {!isLive && (
+                <span className="preview-pill">Preview data</span>
+              )}
               <span className="streak-chip">
                 <Flame size={14} strokeWidth={2} />
-                {streakDays}-Day Streak
+                {streakDays}-Day {isLive ? 'Streak' : 'Sample Streak'}
               </span>
             </div>
           </div>
 
-          <div className="sheet-grid sheet-grid-five" ref={gridRef}>
+          <div className="sheet-grid" ref={gridRef}>
             {sheets.map((sheet) => {
               const pct = Math.round(
                 (sheet.reportedSolved / Math.max(1, sheet.reportedTotal)) * 100
@@ -124,7 +139,7 @@ export const HomePage = ({
                 <button
                   key={sheet.id}
                   type="button"
-                  className="sheet-card sheet-card-spotlight"
+                  className={`sheet-card sheet-card-spotlight ${sheet.slug === lastSheetSlug ? 'sheet-card-active' : ''}`}
                   onMouseMove={handleCardMouseMove}
                   onClick={() => onOpenSheet(sheet.slug)}
                 >
@@ -132,7 +147,7 @@ export const HomePage = ({
                     <div className="sheet-card-top">
                       <span className="badge badge-accent mono">{pct}% complete</span>
                       <span className="mono" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
-                        {sheet.reportedTotal} problems
+                        {SHEET_TAGS[sheet.slug] || `${sheet.reportedTotal} problems`}
                       </span>
                     </div>
 
@@ -163,17 +178,8 @@ export const HomePage = ({
                           fontWeight: 600,
                         }}
                       >
-                        {isAuthenticated ? (
-                          <>
-                            {isLive ? 'Open track' : 'Open sheet'}
-                            <ArrowRight size={13} />
-                          </>
-                        ) : (
-                          <>
-                            <Lock size={12} />
-                            Sign in to open
-                          </>
-                        )}
+                        {isLive ? 'Open track' : 'Open preview'}
+                        <ArrowRight size={13} />
                       </span>
                     </div>
                   </div>

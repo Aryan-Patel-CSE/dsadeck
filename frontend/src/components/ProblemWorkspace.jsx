@@ -17,8 +17,11 @@ import {
   BookOpen,
   Edit3,
   Clock,
+  HelpCircle,
 } from 'lucide-react';
 import { triggerTopicBurst } from '../utils/burst.js';
+import { useModalBehavior } from '../utils/useModalBehavior.js';
+import { SHORTCUT_KBD, readStorageWithLegacy, writeStorage } from '../utils/brand.js';
 
 const DIFF_LABELS = {
   EASY: 'Easy',
@@ -27,7 +30,9 @@ const DIFF_LABELS = {
 };
 
 const NOTE_PREFIX = '__afnote__:';
-const REVISIT_STORAGE_KEY = 'algoflow-revisit-schedule-v1';
+const REVISIT_STORAGE_KEY = 'dsadeck-revisit-schedule-v1';
+const LEGACY_REVISIT_STORAGE_KEY = 'algoflow-revisit-schedule-v1';
+const TIMER_STORAGE_KEY = 'dsadeck-interview-timer-v1';
 
 function parseStructuredNote(raw = '') {
   if (typeof raw === 'string' && raw.startsWith(NOTE_PREFIX)) {
@@ -74,10 +79,26 @@ function hasNoteContent(raw) {
 
 function loadRevisitSchedule() {
   try {
-    const raw = localStorage.getItem(REVISIT_STORAGE_KEY);
+    const raw = readStorageWithLegacy(REVISIT_STORAGE_KEY, LEGACY_REVISIT_STORAGE_KEY);
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
+  }
+}
+
+function loadTimerState() {
+  try {
+    const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.problemId) return null;
+    if (parsed.running && parsed.endAt) {
+      const remaining = Math.max(0, Math.ceil((parsed.endAt - Date.now()) / 1000));
+      return { ...parsed, remaining, running: remaining > 0 };
+    }
+    return parsed;
+  } catch {
+    return null;
   }
 }
 
@@ -130,6 +151,7 @@ export const ProblemWorkspace = ({
   onToggleSolved,
   onSetStatus,
   onSaveNote,
+  onNotify,
 }) => {
   const [viewMode, setViewMode] = useState('TOPICS'); // 'TOPICS' | 'REVISIT'
   const [query, setQuery] = useState('');
@@ -140,33 +162,98 @@ export const ProblemWorkspace = ({
 
   const [activeNote, setActiveNote] = useState(null);
   const [noteFields, setNoteFields] = useState(() => parseStructuredNote(''));
+  const [initialNoteSerialized, setInitialNoteSerialized] = useState('');
+  const [confirmDiscardNote, setConfirmDiscardNote] = useState(false);
   const [revisionReadMode, setRevisionReadMode] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
 
   const [revisitMap, setRevisitMap] = useState(loadRevisitSchedule);
+  const [timer, setTimer] = useState(loadTimerState);
+  const [pendingTimerReplace, setPendingTimerReplace] = useState(null);
 
-  const [timer, setTimer] = useState(null);
+  const searchInputRef = useRef(null);
+  const noteDrawerRef = useRef(null);
+  const pickScrollTimerRef = useRef(null);
+  const pickHighlightTimerRef = useRef(null);
+  const timerNotifiedRef = useRef(null);
+
+  const isNoteDirty = useMemo(() => {
+    if (!activeNote) return false;
+    return serializeStructuredNote(noteFields) !== initialNoteSerialized;
+  }, [activeNote, noteFields, initialNoteSerialized]);
+
+  const requestCloseNote = () => {
+    if (isNoteDirty) {
+      setConfirmDiscardNote(true);
+      return;
+    }
+    setConfirmDiscardNote(false);
+    setActiveNote(null);
+  };
+
+  useModalBehavior(Boolean(activeNote), requestCloseNote, noteDrawerRef);
+
+  useEffect(() => {
+    writeStorage(REVISIT_STORAGE_KEY, JSON.stringify(revisitMap));
+  }, [revisitMap]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(REVISIT_STORAGE_KEY, JSON.stringify(revisitMap));
+      if (timer) localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timer));
+      else localStorage.removeItem(TIMER_STORAGE_KEY);
     } catch {
-      // ignore quota errors
+      // Ignore storage quota errors
     }
-  }, [revisitMap]);
+  }, [timer]);
+
+  useEffect(() => {
+    return () => {
+      if (pickScrollTimerRef.current) window.clearTimeout(pickScrollTimerRef.current);
+      if (pickHighlightTimerRef.current) window.clearTimeout(pickHighlightTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const target = e.target;
+      const isTyping =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if (isTyping || activeNote || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        setViewMode('TOPICS');
+        window.setTimeout(() => searchInputRef.current?.focus(), 20);
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShowShortcuts((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeNote]);
 
   useEffect(() => {
     if (!timer || !timer.running) return;
     const id = window.setInterval(() => {
       setTimer((prev) => {
         if (!prev || !prev.running) return prev;
-        if (prev.remaining <= 1) {
-          return { ...prev, remaining: 0, running: false };
+        const remaining = prev.endAt
+          ? Math.max(0, Math.ceil((prev.endAt - Date.now()) / 1000))
+          : Math.max(0, prev.remaining - 1);
+        if (remaining <= 0) {
+          if (timerNotifiedRef.current !== prev.problemId) {
+            timerNotifiedRef.current = prev.problemId;
+            if (onNotify) onNotify(`Time is up for "${prev.title}" (${prev.minutes}m).`);
+          }
+          return { ...prev, remaining: 0, running: false, endAt: null };
         }
-        return { ...prev, remaining: prev.remaining - 1 };
+        return { ...prev, remaining };
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [timer?.running]);
+  }, [timer?.running, onNotify]);
 
   // Handle jump-to-problem from Command Palette
   useEffect(() => {
@@ -281,12 +368,25 @@ export const ProblemWorkspace = ({
       triggerTopicBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
 
+    if (nextSolved && revisitMap[problem.id]) {
+      setRevisitMap((prev) => {
+        const next = { ...prev };
+        delete next[problem.id];
+        return next;
+      });
+    }
+
     onToggleSolved(sheet.id, problem.id, wouldCompleteTopic);
   };
 
   const handleToggleRevisit = (problem, intervalDays = 3) => {
     const currentlyRevisit = getStatus(problem) === 'REVISIT';
     if (currentlyRevisit) {
+      setRevisitMap((prev) => {
+        const next = { ...prev };
+        delete next[problem.id];
+        return next;
+      });
       if (onSetStatus) {
         onSetStatus(sheet.id, problem.id, 'UNSOLVED');
       } else {
@@ -359,29 +459,47 @@ export const ProblemWorkspace = ({
     setOpenTopics((prev) => ({ ...prev, [picked.topic]: true }));
     setHighlightedId(picked.id);
 
-    window.setTimeout(() => {
+    if (pickScrollTimerRef.current) window.clearTimeout(pickScrollTimerRef.current);
+    if (pickHighlightTimerRef.current) window.clearTimeout(pickHighlightTimerRef.current);
+
+    pickScrollTimerRef.current = window.setTimeout(() => {
       const el = document.getElementById(`prob-row-${picked.id}`);
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 80);
 
-    window.setTimeout(() => {
+    pickHighlightTimerRef.current = window.setTimeout(() => {
       setHighlightedId((prev) => (prev === picked.id ? null : prev));
     }, 3500);
   };
 
-  const startInterviewTimer = (problem, minutes = 25) => {
+  const applyInterviewTimer = (problem, minutes = 25) => {
+    timerNotifiedRef.current = null;
+    const remaining = minutes * 60;
     setTimer({
       problemId: problem.id,
       title: problem.title,
       minutes,
-      remaining: minutes * 60,
+      remaining,
+      endAt: Date.now() + remaining * 1000,
       running: true,
     });
+    setPendingTimerReplace(null);
+  };
+
+  const startInterviewTimer = (problem, minutes = 25) => {
+    if (timer && timer.running && timer.problemId !== problem.id) {
+      setPendingTimerReplace({ problem, minutes });
+      return;
+    }
+    applyInterviewTimer(problem, minutes);
   };
 
   const openNoteDrawer = (problem, readOnly = false) => {
+    const parsed = parseStructuredNote(problem.note || '');
     setActiveNote(problem);
-    setNoteFields(parseStructuredNote(problem.note || ''));
+    setNoteFields(parsed);
+    setInitialNoteSerialized(serializeStructuredNote(parsed));
+    setConfirmDiscardNote(false);
     setRevisionReadMode(readOnly);
   };
 
@@ -389,6 +507,7 @@ export const ProblemWorkspace = ({
     if (!activeNote) return;
     const serialized = serializeStructuredNote(noteFields);
     onSaveNote(sheet.id, activeNote.id, serialized);
+    setConfirmDiscardNote(false);
     setActiveNote(null);
   };
 
@@ -414,17 +533,55 @@ export const ProblemWorkspace = ({
                 type="button"
                 className="btn btn-primary"
                 onClick={handlePickRandom}
-                title="Picks an unsolved question from your weakest topic"
+                title="Picks an unsolved question from your lowest-completion topic"
               >
                 <Shuffle size={15} />
-                Pick one for me
+                Pick weakest topic
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setShowShortcuts((prev) => !prev)}
+              aria-expanded={showShortcuts}
+              aria-label="Toggle keyboard shortcuts guide"
+              title="Keyboard shortcuts (?)"
+              style={{ fontSize: 'var(--text-xs)' }}
+            >
+              <HelpCircle size={15} />
+              Shortcuts
+            </button>
             <span className="badge badge-accent mono">
               {sheet.problems.filter((p) => p.solved).length} / {sheet.problems.length} solved
             </span>
           </div>
         </div>
+
+        {showShortcuts && (
+          <div className="analytics-panel" style={{ marginBottom: 'var(--space-5)', padding: 'var(--space-4)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
+              <strong style={{ fontSize: 'var(--text-sm)' }}>Workspace shortcuts</strong>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setShowShortcuts(false)}
+                aria-label="Close shortcuts guide"
+                style={{ padding: 4 }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="shortcuts-grid">
+              <div className="shortcut-row"><span>Focus problem search</span><kbd className="cmd-kbd">/</kbd></div>
+              <div className="shortcut-row"><span>Open command palette</span><kbd className="cmd-kbd">{SHORTCUT_KBD}</kbd></div>
+              <div className="shortcut-row"><span>Close dialog or drawer</span><kbd className="cmd-kbd">Esc</kbd></div>
+              <div className="shortcut-row"><span>Toggle this guide</span><kbd className="cmd-kbd">?</kbd></div>
+            </div>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', marginTop: 'var(--space-3)' }}>
+              Revisit Queue uses 3, 7, and 14-day spaced repetition intervals. Pick weakest topic selects an unsolved problem from the topic with the lowest completion ratio.
+            </p>
+          </div>
+        )}
 
         {/* Workspace View Switcher: All Topics | Revisit Queue */}
         <div className="ws-tabs" role="tablist" aria-label="Workspace view">
@@ -471,7 +628,7 @@ export const ProblemWorkspace = ({
               </button>
             </div>
           ) : (
-            <div className="accordion-list">
+            <div className="revisit-list">
               {revisitProblems.map((problem) => (
                 <div
                   key={problem.id}
@@ -566,45 +723,39 @@ export const ProblemWorkspace = ({
               <div className="search-input-wrap">
                 <Search size={16} className="search-icon" />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   className="input input-with-icon"
-                  placeholder="Search problem, topic, or company (e.g. Google)..."
+                  placeholder="Search problem, topic, or company (press /)"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   aria-label="Search problems"
                 />
               </div>
 
-              <div className="filter-group" role="group" aria-label="Filter by difficulty">
-                {['ALL', 'EASY', 'MEDIUM', 'HARD'].map((diff) => (
-                  <button
-                    key={diff}
-                    type="button"
-                    className={`filter-pill ${difficultyFilter === diff ? 'active' : ''}`}
-                    onClick={() => setDifficultyFilter(diff)}
-                  >
-                    {diff === 'ALL' ? 'All Levels' : DIFF_LABELS[diff]}
-                  </button>
-                ))}
-              </div>
+              <select
+                className="input toolbar-select"
+                value={difficultyFilter}
+                onChange={(e) => setDifficultyFilter(e.target.value)}
+                aria-label="Filter by difficulty"
+              >
+                <option value="ALL">All levels</option>
+                <option value="EASY">Easy</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HARD">Hard</option>
+              </select>
 
-              <div className="filter-group" role="group" aria-label="Filter by completion status">
-                {[
-                  { id: 'ALL', label: 'All' },
-                  { id: 'TODO', label: 'Unsolved' },
-                  { id: 'REVISIT', label: 'Revisit' },
-                  { id: 'SOLVED', label: 'Solved' },
-                ].map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    className={`filter-pill ${statusFilter === st.id ? 'active' : ''}`}
-                    onClick={() => setStatusFilter(st.id)}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
+              <select
+                className="input toolbar-select"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter by status"
+              >
+                <option value="ALL">All statuses</option>
+                <option value="TODO">Unsolved</option>
+                <option value="REVISIT">Revisit</option>
+                <option value="SOLVED">Solved</option>
+              </select>
 
               {groupedTopics.length > 0 && (
                 <button
@@ -645,7 +796,7 @@ export const ProblemWorkspace = ({
                   const allTopicProblems = sheet.problems.filter((p) => p.topic === topic);
                   const solvedCount = allTopicProblems.filter((p) => p.solved).length;
                   const pct = Math.round((solvedCount / Math.max(1, allTopicProblems.length)) * 100);
-                  const isOpen = query.trim().length > 0 ? true : Boolean(openTopics[topic]);
+                  const isOpen = hasActiveFilters ? true : Boolean(openTopics[topic]);
 
                   return (
                     <div className="accordion-item" key={topic}>
@@ -694,10 +845,6 @@ export const ProblemWorkspace = ({
                                 id={`prob-row-${problem.id}`}
                                 className={`problem-row ${problem.solved ? 'solved' : ''} ${isRevisit ? 'revisit' : ''} ${isHighlighted ? 'highlighted' : ''}`}
                                 key={problem.id}
-                                onClick={(e) => {
-                                  if (e.target.closest('button, a')) return;
-                                  handleToggle(e, problem);
-                                }}
                               >
                                 <button
                                   type="button"
@@ -717,7 +864,8 @@ export const ProblemWorkspace = ({
                                     rel="noreferrer"
                                     aria-label={`Open ${problem.title} on ${problem.platformLabel}`}
                                   >
-                                    {problem.title}
+                                    <span>{problem.title}</span>
+                                    <ExternalLink size={12} className="problem-title-ext" aria-hidden="true" />
                                   </a>
                                   {problem.companyTags.length > 0 && (
                                     <div className="company-tags">
@@ -751,6 +899,7 @@ export const ProblemWorkspace = ({
                                     aria-label={isRevisit ? `Remove ${problem.title} from revisit queue` : `Mark ${problem.title} for revisit`}
                                   >
                                     <Bookmark size={14} fill={isRevisit ? 'currentColor' : 'none'} />
+                                    <span className="row-action-label">{isRevisit ? 'Queued' : 'Revisit'}</span>
                                   </button>
 
                                   <button
@@ -761,6 +910,7 @@ export const ProblemWorkspace = ({
                                     aria-label={`Start interview timer for ${problem.title}`}
                                   >
                                     <Timer size={14} />
+                                    <span className="row-action-label">Timer</span>
                                   </button>
 
                                   <button
@@ -775,17 +925,6 @@ export const ProblemWorkspace = ({
                                     <FileText size={15} />
                                     <span>{hasNote ? 'Note' : 'Add note'}</span>
                                   </button>
-
-                                  <a
-                                    href={problem.platformUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="btn btn-ghost"
-                                    aria-label={`Open ${problem.title} on ${problem.platformLabel}`}
-                                  >
-                                    <span>{problem.platformLabel}</span>
-                                    <ExternalLink size={14} />
-                                  </a>
                                 </div>
                               </div>
                             );
@@ -808,6 +947,32 @@ export const ProblemWorkspace = ({
           role="timer"
           aria-live="polite"
         >
+          {pendingTimerReplace ? (
+            <>
+              <span className="interview-timer-title" style={{ maxWidth: 220 }}>
+                Replace timer with &ldquo;{pendingTimerReplace.problem.title}&rdquo;?
+              </span>
+              <div className="interview-timer-controls">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ height: 28, padding: '0 10px', fontSize: 'var(--text-xs)' }}
+                  onClick={() => applyInterviewTimer(pendingTimerReplace.problem, pendingTimerReplace.minutes)}
+                >
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ height: 28, padding: '0 8px', fontSize: 'var(--text-xs)' }}
+                  onClick={() => setPendingTimerReplace(null)}
+                >
+                  Keep
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
           <Timer size={16} />
           <div className="interview-timer-meta">
             <span className="interview-timer-title">{timer.title}</span>
@@ -819,9 +984,15 @@ export const ProblemWorkspace = ({
               type="button"
               className="timer-mini-btn"
               onClick={() =>
-                setTimer((prev) =>
-                  prev ? { ...prev, running: !prev.running } : prev
-                )
+                setTimer((prev) => {
+                  if (!prev) return prev;
+                  const nextRunning = !prev.running;
+                  return {
+                    ...prev,
+                    running: nextRunning,
+                    endAt: nextRunning ? Date.now() + prev.remaining * 1000 : null,
+                  };
+                })
               }
               aria-label={timer.running ? 'Pause timer' : 'Resume timer'}
             >
@@ -831,16 +1002,19 @@ export const ProblemWorkspace = ({
               type="button"
               className="timer-mini-btn mono"
               onClick={() =>
-                setTimer((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        minutes: prev.minutes === 25 ? 45 : 25,
-                        remaining: (prev.minutes === 25 ? 45 : 25) * 60,
-                        running: true,
-                      }
-                    : prev
-                )
+                setTimer((prev) => {
+                  if (!prev) return prev;
+                  const nextMinutes = prev.minutes === 25 ? 45 : 25;
+                  const remaining = nextMinutes * 60;
+                  timerNotifiedRef.current = null;
+                  return {
+                    ...prev,
+                    minutes: nextMinutes,
+                    remaining,
+                    endAt: Date.now() + remaining * 1000,
+                    running: true,
+                  };
+                })
               }
               title="Switch between 25m and 45m"
             >
@@ -850,9 +1024,11 @@ export const ProblemWorkspace = ({
               type="button"
               className="timer-mini-btn"
               onClick={() =>
-                setTimer((prev) =>
-                  prev ? { ...prev, remaining: prev.minutes * 60, running: false } : prev
-                )
+                setTimer((prev) => {
+                  if (!prev) return prev;
+                  timerNotifiedRef.current = null;
+                  return { ...prev, remaining: prev.minutes * 60, endAt: null, running: false };
+                })
               }
               aria-label="Reset timer"
             >
@@ -867,6 +1043,8 @@ export const ProblemWorkspace = ({
               <X size={13} />
             </button>
           </div>
+            </>
+          )}
         </div>
       )}
 
@@ -878,13 +1056,18 @@ export const ProblemWorkspace = ({
           aria-modal="true"
           aria-label={`Solution notes for ${activeNote.title}`}
           onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveNote(null);
+            if (e.target === e.currentTarget) requestCloseNote();
           }}
         >
-          <div className="drawer-panel drawer-panel-wide">
+          <div className="drawer-panel drawer-panel-wide" ref={noteDrawerRef}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
               <div>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 700 }}>{activeNote.title}</h3>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span>{activeNote.title}</span>
+                  {isNoteDirty && (
+                    <span className="badge badge-medium">Unsaved changes</span>
+                  )}
+                </h3>
                 <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: 4 }}>
                   {activeNote.topic} · Personal complexity &amp; revision log
                 </p>
@@ -902,7 +1085,7 @@ export const ProblemWorkspace = ({
                 <button
                   type="button"
                   className="btn btn-icon"
-                  onClick={() => setActiveNote(null)}
+                  onClick={requestCloseNote}
                   aria-label="Close notes drawer"
                 >
                   <X size={16} />
@@ -1014,8 +1197,35 @@ export const ProblemWorkspace = ({
               </div>
             )}
 
+            {confirmDiscardNote && (
+              <div className="dirty-confirm-bar" role="alert">
+                <span>Discard unsaved changes to your notes?</span>
+                <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ fontSize: 'var(--text-xs)' }}
+                    onClick={() => setConfirmDiscardNote(false)}
+                  >
+                    Keep editing
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ fontSize: 'var(--text-xs)', borderColor: 'var(--diff-hard)', color: 'var(--diff-hard)' }}
+                    onClick={() => {
+                      setConfirmDiscardNote(false);
+                      setActiveNote(null);
+                    }}
+                  >
+                    Discard
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)' }}>
-              <button type="button" className="btn btn-secondary" onClick={() => setActiveNote(null)}>
+              <button type="button" className="btn btn-secondary" onClick={requestCloseNote}>
                 Close
               </button>
               {!revisionReadMode && (

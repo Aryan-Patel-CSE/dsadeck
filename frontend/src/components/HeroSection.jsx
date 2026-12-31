@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { animate, stagger } from 'animejs';
-import { ArrowRight, BookOpen, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Search, Globe } from 'lucide-react';
 import { TreeLabyrinth } from './TreeLabyrinth.jsx';
+import { BRAND, SHORTCUT_KBD } from '../utils/brand.js';
 
 export const HeroSection = ({
+  sheetCount = 6,
   totalSolved,
   totalProblems,
   streakDays,
+  isLive = false,
   onJumpToWorkspace,
-  onJumpToSheets,
+  onOpenSearch,
 }) => {
   const [scrollProgress, setScrollProgress] = useState(0);
   const heroCopyRef = useRef(null);
@@ -65,8 +68,8 @@ export const HeroSection = ({
             </h1>
 
             <p className="hero-lead hero-reveal">
-              Choose one curated roadmap — Kunal Kushwaha Java DSA, Striver A2Z, NeetCode 150,
-              Blind 75, or Apna College 375 — and master every topic inside a dedicated, distraction-free workspace.
+              Choose one curated roadmap — Striver 180, Kunal Kushwaha Java DSA, Striver A2Z,
+              NeetCode 150, Blind 75, or Apna College 375 — and master every topic inside a calm, distraction-free workspace.
             </p>
 
             <div className="hero-actions hero-reveal">
@@ -74,9 +77,9 @@ export const HeroSection = ({
                 Choose your sheet
                 <ArrowRight size={16} strokeWidth={2} />
               </button>
-              <button type="button" className="btn btn-secondary" onClick={onJumpToSheets}>
-                <BookOpen size={16} strokeWidth={1.8} />
-                View all 5 sheets
+              <button type="button" className="btn btn-secondary" onClick={onOpenSearch || onJumpToWorkspace}>
+                <Search size={16} strokeWidth={1.8} />
+                Quick search ({SHORTCUT_KBD})
               </button>
             </div>
 
@@ -85,18 +88,22 @@ export const HeroSection = ({
                 <span className="hero-meta-value">
                   {totalSolved} / {totalProblems}
                 </span>
-                <span className="hero-meta-label">Tracked problems</span>
+                <span className="hero-meta-label">
+                  {isLive ? 'Tracked problems' : 'Preview problems'}
+                </span>
               </div>
               <div className="hero-meta-item">
                 <span className="hero-meta-value">{streakDays} days</span>
-                <span className="hero-meta-label">Active daily streak</span>
+                <span className="hero-meta-label">
+                  {isLive ? 'Active daily streak' : 'Sample daily streak'}
+                </span>
               </div>
               <div className="hero-meta-item">
                 <span className="hero-meta-value" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <ShieldCheck size={16} style={{ color: 'var(--accent)' }} />
-                  dsadeck.dev
+                  <Globe size={16} style={{ color: 'var(--accent)' }} />
+                  {BRAND.domain}
                 </span>
-                <span className="hero-meta-label">5 curated DSA tracks</span>
+                <span className="hero-meta-label">{sheetCount} curated DSA tracks</span>
               </div>
             </div>
           </div>

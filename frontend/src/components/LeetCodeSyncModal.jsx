@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, RefreshCw, Link2, Unlink, CheckCircle2, AlertCircle, ExternalLink, Info } from 'lucide-react';
 import { integrationsApi } from '../utils/api.js';
+import { useModalBehavior } from '../utils/useModalBehavior.js';
 
 function formatRelativeTime(iso) {
   if (!iso) return 'Never';
@@ -14,7 +15,11 @@ function formatRelativeTime(iso) {
 export const LeetCodeSyncModal = ({ user, onClose, onUserUpdated, onSynced }) => {
   const [username, setUsername] = useState(user?.leetcodeUsername || '');
   const [busy, setBusy] = useState(false);
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [status, setStatus] = useState(null); // { type: 'success' | 'error', text }
+  const cardRef = useRef(null);
+
+  useModalBehavior(true, onClose, cardRef);
 
   const isLinked = Boolean(user?.leetcodeUsername);
   const stats = user?.leetcodeStats;
@@ -60,12 +65,17 @@ export const LeetCodeSyncModal = ({ user, onClose, onUserUpdated, onSynced }) =>
   };
 
   const handleUnlink = async () => {
+    if (!confirmUnlink) {
+      setConfirmUnlink(true);
+      return;
+    }
     setBusy(true);
     setStatus(null);
     try {
       const res = await integrationsApi.unlinkLeetCode();
       onUserUpdated(res.data.user);
       setUsername('');
+      setConfirmUnlink(false);
       setStatus({ type: 'success', text: res.message });
     } catch (err) {
       setStatus({
@@ -87,7 +97,7 @@ export const LeetCodeSyncModal = ({ user, onClose, onUserUpdated, onSynced }) =>
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="lc-modal-card">
+      <div className="lc-modal-card" ref={cardRef}>
         <div className="lc-modal-header">
           <div>
             <h2 id="lc-modal-title" className="lc-modal-title">
@@ -178,10 +188,21 @@ export const LeetCodeSyncModal = ({ user, onClose, onUserUpdated, onSynced }) =>
                 className="btn btn-secondary"
                 onClick={handleUnlink}
                 disabled={busy}
+                style={confirmUnlink ? { borderColor: 'var(--diff-hard)', color: 'var(--diff-hard)' } : undefined}
               >
                 <Unlink size={15} />
-                Disconnect
+                {confirmUnlink ? 'Confirm disconnect' : 'Disconnect'}
               </button>
+              {confirmUnlink && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setConfirmUnlink(false)}
+                  disabled={busy}
+                >
+                  Keep connected
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -196,8 +217,12 @@ export const LeetCodeSyncModal = ({ user, onClose, onUserUpdated, onSynced }) =>
                 onChange={(e) => setUsername(e.target.value)}
                 required
                 pattern="[a-zA-Z0-9_-]+"
+                title="Letters, numbers, underscores, and hyphens only"
                 autoFocus
               />
+              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
+                Letters, numbers, underscores, and hyphens only.
+              </span>
             </label>
             <button
               type="submit"

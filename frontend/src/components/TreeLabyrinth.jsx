@@ -26,7 +26,7 @@ const EDGES = [
   ['n5', 'n9'],
 ];
 
-const ACTIVE_PATH = ['n0', 'n1', 'n4', 'n8'];
+const ACTIVE_PATH = ['n0', 'n2', 'n5', 'n9'];
 
 export const TreeLabyrinth = ({ scrollProgress }) => {
   const clamped = Math.max(0, Math.min(1, scrollProgress));
@@ -45,10 +45,14 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
 
     const from = nodeMap.get(ACTIVE_PATH[segIndex]);
     const to = nodeMap.get(ACTIVE_PATH[segIndex + 1]);
+    const stepIndex = segIndex + (localT > 0.5 ? 1 : 0);
     return {
       x: from.x + (to.x - from.x) * localT,
       y: from.y + (to.y - from.y) * localT,
-      stepIndex: segIndex + (localT > 0.5 ? 1 : 0),
+      stepIndex,
+      activeNode: nodeMap.get(ACTIVE_PATH[stepIndex]),
+      segIndex,
+      localT,
     };
   }, [clamped, nodeMap]);
 
@@ -63,6 +67,17 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
           transform: `rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`,
         }}
       >
+        {/* Back architectural plane */}
+        <div className="labyrinth-plane-back" aria-hidden="true" />
+
+        {/* Front floating glass telemetry badge */}
+        <div className="labyrinth-telemetry-pill" aria-hidden="true">
+          <span className="status-dot" />
+          <span>{traveler.activeNode?.label}</span>
+          <span style={{ opacity: 0.6 }}>·</span>
+          <span>O(h)</span>
+        </div>
+
         <div className="labyrinth-header">
           <span className="labyrinth-status">
             <span className="status-dot" />
@@ -91,20 +106,57 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
               const aIdx = ACTIVE_PATH.indexOf(a);
               const bIdx = ACTIVE_PATH.indexOf(b);
               const onPath = aIdx !== -1 && bIdx === aIdx + 1;
-              const active = onPath && aIdx < traveler.stepIndex;
+              const edgeProgress = !onPath
+                ? 0
+                : aIdx < traveler.segIndex
+                ? 1
+                : aIdx === traveler.segIndex
+                ? traveler.localT
+                : 0;
 
               return (
-                <line
-                  key={`${a}-${b}`}
-                  x1={from.x}
-                  y1={from.y}
-                  x2={to.x}
-                  y2={to.y}
-                  stroke={active ? 'var(--accent)' : onPath ? 'var(--accent-border)' : 'var(--border-strong)'}
-                  strokeWidth={active ? 2.4 : 1.25}
-                />
+                <g key={`${a}-${b}`}>
+                  <line
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    stroke={onPath ? 'var(--accent-border)' : 'var(--border-strong)'}
+                    strokeWidth="1.25"
+                  />
+                  {onPath && edgeProgress > 0 && (
+                    <line
+                      x1={from.x}
+                      y1={from.y}
+                      x2={from.x + (to.x - from.x) * edgeProgress}
+                      y2={from.y + (to.y - from.y) * edgeProgress}
+                      stroke="var(--accent)"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  )}
+                </g>
               );
             })}
+
+            {/* Orbiting glow halo behind node labels so text stays crisp */}
+            <circle
+              cx={traveler.x}
+              cy={traveler.y}
+              r="21"
+              fill="var(--accent-glow)"
+              pointerEvents="none"
+            />
+            <circle
+              cx={traveler.x}
+              cy={traveler.y}
+              r="18"
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="1.6"
+              strokeDasharray="4 3"
+              pointerEvents="none"
+            />
 
             {NODES.map((node) => {
               const pathIdx = ACTIVE_PATH.indexOf(node.id);
@@ -133,27 +185,14 @@ export const TreeLabyrinth = ({ scrollProgress }) => {
                 </g>
               );
             })}
-
-            <circle
-              cx={traveler.x}
-              cy={traveler.y}
-              r="14"
-              fill="var(--accent-glow)"
-            />
-            <circle
-              cx={traveler.x}
-              cy={traveler.y}
-              r="5.5"
-              fill="var(--accent)"
-              stroke="var(--bg-surface)"
-              strokeWidth="2"
-            />
           </svg>
         </div>
 
         <div className="labyrinth-footer">
-          <span>PATH: {ACTIVE_PATH.slice(0, traveler.stepIndex + 1).map((id) => nodeMap.get(id)?.label).join(' → ')}</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span>
+            PATH: {ACTIVE_PATH.slice(0, traveler.stepIndex + 1).map((id) => nodeMap.get(id)?.label).join(' → ')}
+          </span>
+          <span className="labyrinth-scroll-cue" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <ArrowDown size={12} />
             Scroll
           </span>
