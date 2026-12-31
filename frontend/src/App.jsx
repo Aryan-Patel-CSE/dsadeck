@@ -680,26 +680,30 @@ export function App() {
                       <User size={15} />
                     )}
                     <span className="nav-user-name">{user.name.split(' ')[0]}</span>
-                    <ChevronDown size={13} style={{ color: 'var(--text-tertiary)' }} />
+                    <ChevronDown size={13} className="nav-user-chevron" aria-hidden="true" />
                   </button>
 
-                  {accountMenuOpen && (
-                    <div className="account-menu" role="menu">
-                      <div className="account-menu-email">{user.email}</div>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="account-menu-item danger"
-                        onClick={() => {
-                          setAccountMenuOpen(false);
-                          handleLogout();
-                        }}
-                      >
-                        <LogOut size={14} />
-                        Sign out
-                      </button>
-                    </div>
-                  )}
+                  <div
+                    className="account-menu"
+                    role="menu"
+                    data-open={accountMenuOpen ? 'true' : 'false'}
+                    aria-hidden={!accountMenuOpen}
+                    inert={!accountMenuOpen || undefined}
+                  >
+                    <div className="account-menu-email">{user.email}</div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="account-menu-item danger"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        handleLogout();
+                      }}
+                    >
+                      <LogOut size={14} />
+                      Sign out
+                    </button>
+                  </div>
                 </div>
               </>
             ) : (

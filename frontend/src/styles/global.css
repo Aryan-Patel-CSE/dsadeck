@@ -1054,6 +1054,43 @@ body::after {
   overflow: hidden;
 }
 
+.accordion-chevron {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transform: rotate(0deg);
+  transition: transform 280ms var(--ease-expo);
+}
+
+.accordion-item[data-open='true'] .accordion-chevron {
+  transform: rotate(90deg);
+}
+
+.accordion-collapse,
+.shortcuts-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 260ms var(--ease-expo),
+              opacity 190ms var(--ease-expo),
+              visibility 0ms linear 260ms;
+}
+
+.accordion-collapse[data-open='true'],
+.shortcuts-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition: grid-template-rows 340ms var(--ease-expo),
+              opacity 240ms var(--ease-expo),
+              visibility 0ms linear 0ms;
+}
+
+.accordion-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
 .problem-rows {
   border-top: 1px solid var(--border-hairline);
 }
@@ -1145,34 +1182,65 @@ body::after {
   }
 }
 
-@keyframes rowSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.accordion-collapse .problem-rows > .problem-row {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: background-color 140ms ease,
+              opacity 160ms var(--ease-expo),
+              transform 220ms var(--ease-expo);
 }
 
-.problem-rows > .problem-row {
-  animation: rowSlideIn 220ms var(--ease-expo) backwards;
+.accordion-collapse[data-open='true'] .problem-rows > .problem-row {
+  opacity: 1;
+  transform: translateY(0);
+  transition: background-color 140ms ease,
+              opacity 240ms var(--ease-expo),
+              transform 280ms var(--ease-expo);
 }
 
-.problem-rows > .problem-row:nth-child(2) { animation-delay: 18ms; }
-.problem-rows > .problem-row:nth-child(3) { animation-delay: 36ms; }
-.problem-rows > .problem-row:nth-child(4) { animation-delay: 54ms; }
-.problem-rows > .problem-row:nth-child(5) { animation-delay: 72ms; }
-.problem-rows > .problem-row:nth-child(n+6) { animation-delay: 90ms; }
+.accordion-collapse[data-open='true'] .problem-rows > .problem-row:nth-child(2) { transition-delay: 18ms; }
+.accordion-collapse[data-open='true'] .problem-rows > .problem-row:nth-child(3) { transition-delay: 36ms; }
+.accordion-collapse[data-open='true'] .problem-rows > .problem-row:nth-child(4) { transition-delay: 54ms; }
+.accordion-collapse[data-open='true'] .problem-rows > .problem-row:nth-child(5) { transition-delay: 72ms; }
+.accordion-collapse[data-open='true'] .problem-rows > .problem-row:nth-child(n+6) { transition-delay: 90ms; }
 
 .sheet-card-active {
   border-top: 2px solid var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .problem-rows > .problem-row {
-    animation: none;
+  .accordion-chevron,
+  .nav-user-chevron {
+    transition: none;
+  }
+
+  .accordion-collapse,
+  .shortcuts-collapse,
+  .accordion-collapse[data-open='true'],
+  .shortcuts-collapse[data-open='true'] {
+    transition: opacity 120ms ease, visibility 0ms linear 120ms;
+  }
+
+  .accordion-collapse[data-open='true'],
+  .shortcuts-collapse[data-open='true'] {
+    transition: opacity 120ms ease, visibility 0ms linear 0ms;
+  }
+
+  .accordion-collapse .problem-rows > .problem-row,
+  .accordion-collapse[data-open='true'] .problem-rows > .problem-row {
+    transform: none;
+    transition: opacity 120ms ease, background-color 140ms ease;
+    transition-delay: 0ms;
+  }
+
+  .account-menu,
+  .account-menu[data-open='true'] {
+    transform: none;
+    transition: opacity 120ms ease, visibility 0ms linear 120ms;
+  }
+
+  .account-menu[data-open='true'] {
+    transition: opacity 120ms ease, visibility 0ms linear 0ms;
   }
 }
 
@@ -2339,6 +2407,16 @@ body::after {
   position: relative;
 }
 
+.nav-user-chevron {
+  color: var(--text-tertiary);
+  transform: rotate(0deg);
+  transition: transform 240ms var(--ease-expo);
+}
+
+.nav-user-btn[aria-expanded='true'] .nav-user-chevron {
+  transform: rotate(180deg);
+}
+
 .account-menu {
   position: absolute;
   right: 0;
@@ -2353,6 +2431,24 @@ body::after {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-6px) scaleY(0.94);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease-expo),
+              transform 220ms var(--ease-expo),
+              visibility 0ms linear 220ms;
+}
+
+.account-menu[data-open='true'] {
+  opacity: 1;
+  transform: translateY(0) scaleY(1);
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 220ms var(--ease-expo),
+              transform 280ms var(--ease-expo),
+              visibility 0ms linear 0ms;
 }
 
 .account-menu-email {

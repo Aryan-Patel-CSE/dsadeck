@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from 'animejs';
 import {
-  ChevronDown,
   ChevronRight,
   ExternalLink,
   FileText,
@@ -557,31 +556,37 @@ export const ProblemWorkspace = ({
           </div>
         </div>
 
-        {showShortcuts && (
-          <div className="analytics-panel" style={{ marginBottom: 'var(--space-5)', padding: 'var(--space-4)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
-              <strong style={{ fontSize: 'var(--text-sm)' }}>Workspace shortcuts</strong>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setShowShortcuts(false)}
-                aria-label="Close shortcuts guide"
-                style={{ padding: 4 }}
-              >
-                <X size={14} />
-              </button>
+        <div
+          className="shortcuts-collapse"
+          data-open={showShortcuts ? 'true' : 'false'}
+          aria-hidden={!showShortcuts}
+        >
+          <div className="accordion-collapse-inner" inert={!showShortcuts || undefined}>
+            <div className="analytics-panel" style={{ marginBottom: 'var(--space-5)', padding: 'var(--space-4)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
+                <strong style={{ fontSize: 'var(--text-sm)' }}>Workspace shortcuts</strong>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setShowShortcuts(false)}
+                  aria-label="Close shortcuts guide"
+                  style={{ padding: 4 }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="shortcuts-grid">
+                <div className="shortcut-row"><span>Focus problem search</span><kbd className="cmd-kbd">/</kbd></div>
+                <div className="shortcut-row"><span>Open command palette</span><kbd className="cmd-kbd">{SHORTCUT_KBD}</kbd></div>
+                <div className="shortcut-row"><span>Close dialog or drawer</span><kbd className="cmd-kbd">Esc</kbd></div>
+                <div className="shortcut-row"><span>Toggle this guide</span><kbd className="cmd-kbd">?</kbd></div>
+              </div>
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', marginTop: 'var(--space-3)' }}>
+                Revisit Queue uses 3, 7, and 14-day spaced repetition intervals. Pick weakest topic selects an unsolved problem from the topic with the lowest completion ratio.
+              </p>
             </div>
-            <div className="shortcuts-grid">
-              <div className="shortcut-row"><span>Focus problem search</span><kbd className="cmd-kbd">/</kbd></div>
-              <div className="shortcut-row"><span>Open command palette</span><kbd className="cmd-kbd">{SHORTCUT_KBD}</kbd></div>
-              <div className="shortcut-row"><span>Close dialog or drawer</span><kbd className="cmd-kbd">Esc</kbd></div>
-              <div className="shortcut-row"><span>Toggle this guide</span><kbd className="cmd-kbd">?</kbd></div>
-            </div>
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', marginTop: 'var(--space-3)' }}>
-              Revisit Queue uses 3, 7, and 14-day spaced repetition intervals. Pick weakest topic selects an unsolved problem from the topic with the lowest completion ratio.
-            </p>
           </div>
-        )}
+        </div>
 
         {/* Workspace View Switcher: All Topics | Revisit Queue */}
         <div className="ws-tabs" role="tablist" aria-label="Workspace view">
@@ -799,7 +804,7 @@ export const ProblemWorkspace = ({
                   const isOpen = hasActiveFilters ? true : Boolean(openTopics[topic]);
 
                   return (
-                    <div className="accordion-item" key={topic}>
+                    <div className="accordion-item" key={topic} data-open={isOpen ? 'true' : 'false'}>
                       <button
                         type="button"
                         className="accordion-trigger"
@@ -807,11 +812,11 @@ export const ProblemWorkspace = ({
                         aria-expanded={isOpen}
                       >
                         <div className="accordion-title-group">
-                          {isOpen ? (
-                            <ChevronDown size={18} style={{ color: 'var(--text-secondary)' }} />
-                          ) : (
-                            <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />
-                          )}
+                          <ChevronRight
+                            size={18}
+                            className="accordion-chevron"
+                            aria-hidden="true"
+                          />
                           <span className="accordion-title">{topic}</span>
                           {pct === 100 && (
                             <span className="badge badge-accent">
@@ -831,8 +836,13 @@ export const ProblemWorkspace = ({
                         </div>
                       </button>
 
-                      {isOpen && (
-                        <div className="problem-rows">
+                      <div
+                        className="accordion-collapse"
+                        data-open={isOpen ? 'true' : 'false'}
+                        aria-hidden={!isOpen}
+                      >
+                        <div className="accordion-collapse-inner" inert={!isOpen || undefined}>
+                          <div className="problem-rows">
                           {problems.map((problem) => {
                             const st = getStatus(problem);
                             const isRevisit = st === 'REVISIT';
@@ -929,8 +939,9 @@ export const ProblemWorkspace = ({
                               </div>
                             );
                           })}
+                          </div>
                         </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}
