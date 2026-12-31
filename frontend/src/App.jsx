@@ -24,6 +24,7 @@ import { HomePage } from './pages/HomePage.jsx';
 import { NotFoundPage } from './components/NotFoundPage.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { WorkspaceSkeleton } from './components/LoadingSkeleton.jsx';
+import { ScrollProgressRail } from './components/ScrollProgressRail.jsx';
 import { BRAND, SHORTCUT_KBD, SHORTCUT_LABEL, readStorageWithLegacy, writeStorage } from './utils/brand.js';
 
 const SheetDetailPage = lazy(() =>
@@ -564,6 +565,7 @@ export function App() {
       {showPreloader && isHome && <Preloader onDone={() => setShowPreloader(false)} />}
 
       <header className={`site-nav ${navScrolled ? 'scrolled' : ''}`}>
+        <ScrollProgressRail />
         <a href="#main-content" className="skip-link">
           Skip to content
         </a>

@@ -54,7 +54,7 @@ export const HeroSection = ({
 
   return (
     <section className="hero hero-centered" id="overview" ref={heroRef}>
-      <InteractiveGraphCanvas containerRef={heroRef} />
+      <InteractiveGraphCanvas containerRef={heroRef} scrollProgress={scrollProgress} />
 
       <div className="container">
         <div className="hero-center-stack" ref={heroCopyRef}>
@@ -73,10 +73,10 @@ export const HeroSection = ({
             </span>
           </h1>
 
-          <p className="hero-lead hero-reveal" style={{ marginInline: 'auto' }}>
-            Move your cursor across the graph or click anywhere to send a pulse.
-            Choose one curated sheet — Striver 180, NeetCode 150, Blind 75, Striver A2Z,
-            Kunal Kushwaha, or Apna College 375 — inside one calm workspace.
+          <p className="hero-lead hero-reveal" style={{ marginInline: 'auto', maxWidth: '58ch' }}>
+            Move your cursor across the graph or click to send a pulse.
+            Pick one curated roadmap — Striver 180, NeetCode 150, Blind 75, Striver A2Z,
+            Kunal Kushwaha, or Apna College 375.
           </p>
 
           <div className="hero-actions hero-reveal" style={{ justifyContent: 'center' }}>

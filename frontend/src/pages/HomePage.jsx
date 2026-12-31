@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { animate, stagger } from 'animejs';
+import { animate } from 'animejs';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, Flame, CheckCircle2, PlayCircle } from 'lucide-react';
@@ -31,27 +31,6 @@ export const HomePage = ({
   const sectionRef = useRef(null);
   const lastSheet = lastSheetSlug ? sheets.find((s) => s.slug === lastSheetSlug) : null;
 
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (!sectionRef.current) return;
-
-    const ctx = gsap.context(() => {
-      gsap.from('.section-header', {
-        y: 28,
-        opacity: 0,
-        duration: 0.75,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: 'top 84%',
-          once: true,
-        },
-      });
-    }, sectionRef);
-
-    return () => ctx.revert();
-  }, []);
-
   const handleCardMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
@@ -60,27 +39,50 @@ export const HomePage = ({
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || !gridRef.current) return;
+    if (reduced || !sectionRef.current) return;
 
-    const cards = gridRef.current.querySelectorAll('.sheet-card');
-    animate(cards, {
-      translateY: [22, 0],
-      opacity: [0, 1],
-      duration: 580,
-      delay: stagger(70),
-      ease: 'outExpo',
-    });
-
-    const fills = gridRef.current.querySelectorAll('.progress-fill');
-    fills.forEach((el, idx) => {
-      const target = el.getAttribute('data-pct') || '0';
-      animate(el, {
-        width: ['0%', `${target}%`],
-        duration: 720,
-        delay: 200 + idx * 65,
-        ease: 'outExpo',
+    const ctx = gsap.context(() => {
+      gsap.from('.section-header', {
+        y: 22,
+        opacity: 0,
+        duration: 0.65,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          start: 'top 86%',
+          once: true,
+        },
       });
-    });
+
+      if (gridRef.current) {
+        gsap.from(gridRef.current.querySelectorAll('.sheet-card'), {
+          y: 24,
+          opacity: 0,
+          duration: 0.6,
+          stagger: 0.06,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: gridRef.current,
+            start: 'top 84%',
+            once: true,
+          },
+          onStart: () => {
+            const fills = gridRef.current?.querySelectorAll('.progress-fill') || [];
+            fills.forEach((el, idx) => {
+              const target = el.getAttribute('data-pct') || '0';
+              animate(el, {
+                width: ['0%', `${target}%`],
+                duration: 760,
+                delay: 140 + idx * 60,
+                ease: 'outExpo',
+              });
+            });
+          },
+        });
+      }
+    }, sectionRef);
+
+    return () => ctx.revert();
   }, [sheets]);
 
   const scrollToSheets = () => {

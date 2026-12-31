@@ -21,8 +21,12 @@ function getThemeColors() {
       };
 }
 
-export const InteractiveGraphCanvas = ({ containerRef }) => {
+export const InteractiveGraphCanvas = ({ containerRef, scrollProgress = 0 }) => {
   const canvasRef = useRef(null);
+  const clamped = Math.max(0, Math.min(1, scrollProgress));
+  const parallaxY = clamped * 48;
+  const scale = 1 + clamped * 0.06;
+  const opacity = Math.max(0.25, 1 - clamped * 0.65);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -284,5 +288,15 @@ export const InteractiveGraphCanvas = ({ containerRef }) => {
     };
   }, [containerRef]);
 
-  return <canvas ref={canvasRef} className="hero-graph-canvas" aria-hidden="true" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      className="hero-graph-canvas"
+      style={{
+        transform: `translate3d(0, ${parallaxY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`,
+        opacity: opacity.toFixed(3),
+      }}
+      aria-hidden="true"
+    />
+  );
 };
