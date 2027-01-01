@@ -118,61 +118,86 @@ export const HomePage = ({
             </div>
           </div>
 
-          <div className="sheet-grid" ref={gridRef}>
-            {sheets.map((sheet) => {
-              const pct = Math.round(
-                (sheet.reportedSolved / Math.max(1, sheet.reportedTotal)) * 100
-              );
-
+          <div ref={gridRef} className="sheet-groups">
+            {[
+              {
+                title: 'Interview Sprints',
+                subtitle: 'Focused high-yield sets for upcoming coding rounds',
+                slugs: ['blind-75', 'neetcode-150', 'striver-180'],
+              },
+              {
+                title: 'Full Foundations',
+                subtitle: 'Comprehensive end-to-end DSA tracks',
+                slugs: ['striver-a2z', 'kunal-kushwaha', 'apna-college-375'],
+              },
+            ].map((group) => {
+              const groupSheets = sheets.filter((s) => group.slugs.includes(s.slug));
+              if (groupSheets.length === 0) return null;
               return (
-                <button
-                  key={sheet.id}
-                  type="button"
-                  className={`sheet-card sheet-card-spotlight ${sheet.slug === lastSheetSlug ? 'sheet-card-active' : ''}`}
-                  onMouseMove={handleCardMouseMove}
-                  onClick={() => onOpenSheet(sheet.slug)}
-                >
-                  <div>
-                    <div className="sheet-card-top">
-                      <span className="badge badge-accent mono">{pct}% complete</span>
-                      <span className="mono" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
-                        {SHEET_TAGS[sheet.slug] || `${sheet.reportedTotal} problems`}
-                      </span>
-                    </div>
-
-                    <h3 className="sheet-card-title" style={{ marginTop: 'var(--space-4)' }}>
-                      {sheet.title}
-                    </h3>
-                    <p className="sheet-card-desc">{sheet.description}</p>
+                <div key={group.title} className="sheet-group-block">
+                  <div className="sheet-group-header">
+                    <h3 className="sheet-group-title">{group.title}</h3>
+                    <span className="sheet-group-sub">{group.subtitle}</span>
                   </div>
+                  <div className="sheet-grid">
+                    {groupSheets.map((sheet) => {
+                      const pct = Math.round(
+                        (sheet.reportedSolved / Math.max(1, sheet.reportedTotal)) * 100
+                      );
 
-                  <div>
-                    <div className="progress-track" aria-label={`${pct}% completed`}>
-                      <div
-                        className="progress-fill"
-                        data-pct={pct}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <div className="sheet-card-footer">
-                      <span>
-                        {sheet.reportedSolved} / {sheet.reportedTotal} solved
-                      </span>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 5,
-                          color: 'var(--accent)',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {isLive ? 'Open track' : 'Open preview'}
-                        <ArrowRight size={13} />
-                      </span>
-                    </div>
+                      return (
+                        <button
+                          key={sheet.id}
+                          type="button"
+                          className={`sheet-card sheet-card-spotlight ${sheet.slug === lastSheetSlug ? 'sheet-card-active' : ''}`}
+                          onMouseMove={handleCardMouseMove}
+                          onClick={() => onOpenSheet(sheet.slug)}
+                        >
+                          <div>
+                            <div className="sheet-card-top">
+                              <span className="badge badge-accent mono">{pct}% complete</span>
+                              <span className="mono" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
+                                {SHEET_TAGS[sheet.slug] || `${sheet.reportedTotal} problems`}
+                              </span>
+                            </div>
+
+                            <h3 className="sheet-card-title" style={{ marginTop: 'var(--space-4)' }}>
+                              {sheet.title}
+                            </h3>
+                            <p className="sheet-card-desc">{sheet.description}</p>
+                          </div>
+
+                          <div>
+                            <div className="progress-track" aria-label={`${pct}% completed`}>
+                              <div
+                                className="progress-fill"
+                                data-pct={pct}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <div className="sheet-card-footer">
+                              <span>
+                                {sheet.reportedSolved} / {sheet.reportedTotal} solved
+                              </span>
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  color: 'var(--accent)',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {isLive ? 'Open track' : 'Open preview'}
+                                <ArrowRight size={13} />
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

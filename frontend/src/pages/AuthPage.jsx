@@ -217,6 +217,45 @@ export const AuthPage = ({
     e.preventDefault();
     setError(null);
     setNotice(null);
+
+    const trimmedEmail = email.trim();
+    const trimmedName = name.trim();
+    if (mode === 'register' && trimmedName.length < 2) {
+      setError({
+        message: 'Please enter your full name.',
+        recovery: 'Use at least 2 characters so your profile is identifiable.',
+      });
+      return;
+    }
+    if (mode !== 'reset' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError({
+        message: 'Please enter a valid email address.',
+        recovery: 'Double-check for missing "@" or domain typos.',
+      });
+      return;
+    }
+    if (mode === 'reset' && !resetToken.trim()) {
+      setError({
+        message: 'Reset token is required.',
+        recovery: 'Paste the token from your email or request a new one.',
+      });
+      return;
+    }
+    if ((mode === 'register' || mode === 'reset') && password.length < 6) {
+      setError({
+        message: 'Password must be at least 6 characters.',
+        recovery: 'Choose a longer password to protect your account.',
+      });
+      return;
+    }
+    if (mode === 'login' && !password) {
+      setError({
+        message: 'Please enter your password.',
+        recovery: 'Use "Forgot password?" below if you need to reset it.',
+      });
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -461,7 +500,7 @@ export const AuthPage = ({
             </>
           )}
 
-          <form onSubmit={handleSubmit} ref={formFieldsRef} className="auth-form">
+          <form onSubmit={handleSubmit} ref={formFieldsRef} className="auth-form" noValidate>
             {mode === 'register' && (
               <label className="auth-field">
                 <span>Full name</span>
@@ -552,21 +591,14 @@ export const AuthPage = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={mode === 'login' ? undefined : 6}
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   />
                   <button
                     type="button"
+                    className="auth-password-toggle"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    style={{
-                      position: 'absolute',
-                      right: 10,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      color: 'var(--text-tertiary)',
-                      display: 'flex',
-                    }}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>

@@ -26,14 +26,16 @@
 ### Sections
 
 1. [Why Use DSADeck?](#why-use-dsadeck)
-2. [Key Benefits & Profits](#key-benefits--profits)
+2. [Key Benefits](#key-benefits)
 3. [Curated Sheets Included](#curated-sheets-included)
 4. [Core Capabilities](#core-capabilities)
-5. [Tech Stack & Why It Was Chosen](#tech-stack--why-it-was-chosen)
-6. [Architecture & Performance Highlights](#architecture--performance-highlights)
-7. [API Surface](#api-surface)
-8. [Project Layout](#project-layout)
-9. [License](#license)
+5. [Design & Craft Standards](#design--craft-standards)
+6. [Keyboard Shortcuts](#keyboard-shortcuts)
+7. [Tech Stack & Why It Was Chosen](#tech-stack--why-it-was-chosen)
+8. [Architecture & Performance Highlights](#architecture--performance-highlights)
+9. [API Surface](#api-surface)
+10. [Project Layout](#project-layout)
+11. [License](#license)
 
 ---
 
@@ -49,7 +51,7 @@ Preparing for technical interviews usually means juggling spreadsheets, browser 
 
 ---
 
-## Key Benefits & Profits
+## Key Benefits
 
 | Benefit | What You Gain |
 | :--- | :--- |
@@ -83,11 +85,38 @@ All datasets live in [`backend/src/data/`](./backend/src/data/) and are served t
 
 ## Core Capabilities
 
-- **Interactive Problem Workspace** — Collapsible topic accordions, solve/attempt toggles, company tags, difficulty badges (`EASY`, `MEDIUM`, `HARD`), direct links to [LeetCode](https://leetcode.com) / [GeeksforGeeks](https://www.geeksforgeeks.org), and editable personal solution notes.
-- **Analytics & Insights** — 52-week daily activity heatmap with hover breakdowns, radial topic mastery rings, weekly velocity spline graph, and milestone tracking.
-- **LeetCode Integration** — Link, unlink, and sync solved problems directly from a connected LeetCode profile.
-- **Flexible Authentication** — Email/password signup & login with JWT access/refresh tokens, password reset flow, and one-click Google Sign-In.
-- **Authored Motion & Polish** — SVG emblem pre-loader, scroll-guided 3D-perspective binary tree traversal, tactile completion animations, dark/light theme morph, geometry-matched loading skeletons, custom 404, and React ErrorBoundary recovery.
+- **Interactive Problem Workspace** — Symmetric spring-like topic accordions (auto-expanding the first unsolved topic), solve/attempt toggles with **Undo** safety on Revisit items, company tags, difficulty badges (`EASY`, `MEDIUM`, `HARD`), direct links to [LeetCode](https://leetcode.com) / [GeeksforGeeks](https://www.geeksforgeeks.org), and a **Pick weakest topic** selector that highlights the lowest-completion category.
+- **Structured Notes & Revision View** — Slide-over drawer separating *Intuition / Approach* (prose font), *Time & Space Complexity* (monospace), *Edge Cases*, and *Code Snippet*, complete with a clean read-only `Revision view`, pinned header/footer, `Ctrl/Cmd+S` save shortcut, and unsaved-changes guard.
+- **Spaced-Repetition Revisit Queue** — Flag tough problems for 3-, 7-, or 14-day review intervals (stored locally per device) with quick status undo.
+- **Built-in Interview Timer** — 25- or 45-minute floating session timer with pause/resume, reset, and a centered replacement confirmation dialog.
+- **Analytics & Insights** — 52-week daily activity heatmap (auto-scrolled to the latest month on mobile with roving-tabindex keyboard arrows), interactive concentric topic mastery rings with hover/focus cross-highlighting, weekly velocity spline chart with Y-axis scale ticks, and milestone tracking.
+- **LeetCode Integration** — Link, unlink, and sync solved problems directly from a public LeetCode profile with inline recovery hints.
+- **Flexible Authentication** — Email/password signup & login with inline validation, JWT access/refresh tokens, password reset flow, and one-click Google Sign-In.
+- **Authored Motion & Polish** — SVG emblem pre-loader, interactive pointer-reactive graph canvas hero, symmetric accordion/menu transitions, check-draw + cobalt burst feedback, dual-theme morph, geometry-matched loading skeletons, custom 404, and React ErrorBoundary recovery.
+
+---
+
+## Design & Craft Standards
+
+Full visual, typographic, and interaction specifications live in [`DESIGN.md`](./DESIGN.md) and [`PRODUCT.md`](./PRODUCT.md).
+
+- **Restrained Single-Accent Palette:** Precision Cobalt (`#2656C4` light / `#5B8DEF` dark) on cool mineral paper / midnight obsidian surfaces; all 26 core light/dark token pairs meet **WCAG AA (≥4.5:1)** contrast.
+- **Intentional Typography:** **Bricolage Grotesque** for display headlines, **Manrope** for UI/body prose, and **JetBrains Mono** strictly for tabular counts, complexity notation, dates, and code snippets.
+- **Unified Geometry:** Single `6px` border-radius token (`--radius`) across interactive controls, cards, inputs, and drawers (micro exceptions only for `999px` dots, `4px` keycaps, and `3px` square swatches).
+- **Accessible, Reduced-Motion-Safe:** Ref-stabilized focus trapping on dialogs/drawers, `inert` collapsed accordions, `36×36px` icon tap targets, soft focus rings (`box-shadow: 0 0 0 3px var(--accent-soft)`), and `@media (prefers-reduced-motion: reduce)` fallbacks across CSS and JS.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Ctrl/Cmd + K` | Open Command Palette (sheets, loaded problems, theme, LeetCode sync) |
+| `/` | Focus problem search inside the active sheet |
+| `?` | Toggle the workspace shortcuts guide |
+| `Ctrl/Cmd + S` | Save & close the active Note drawer (Edit mode) |
+| `Esc` | Close active dialog, drawer, or menu |
+| `← ↑ → ↓` | Navigate days inside the 52-week activity heatmap |
 
 ---
 

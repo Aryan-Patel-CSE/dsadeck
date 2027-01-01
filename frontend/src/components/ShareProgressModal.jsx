@@ -125,7 +125,7 @@ export const ShareProgressModal = ({ isOpen, onClose, sheet, streakDays, userNam
 
     ctx.fillStyle = textPrimary;
     ctx.font = '800 50px "Bricolage Grotesque", sans-serif';
-    ctx.fillText(sheet.title, 96, 210);
+    ctx.fillText(sheet.title, 96, 210, 1008);
 
     ctx.fillStyle = textSecondary;
     ctx.font = '500 26px "Manrope", sans-serif';

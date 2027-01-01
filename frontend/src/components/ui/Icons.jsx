@@ -11,23 +11,35 @@ export const DSADeckEmblem = ({ size = 28, className, svgRef }) => (
     className={className}
     aria-hidden="true"
   >
+    {/* Outer architectural badge frame */}
+    <rect
+      x="1.5"
+      y="1.5"
+      width="37"
+      height="37"
+      rx="8"
+      fill="var(--bg-surface)"
+      stroke="var(--border-strong)"
+      strokeWidth="1.5"
+    />
+    {/* Stacked Deck Back Layer */}
     <path
       className="emblem-path"
-      d="M20 5L6 29H34L20 5Z"
+      d="M15 9.5H23.2C28.4 9.5 32 13.2 32 18.5C32 23.8 28.4 27.5 23.2 27.5"
       stroke="var(--accent)"
-      strokeWidth="2.2"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeOpacity="0.72"
+    />
+    {/* Front Architectural 'D' Sheet Frame */}
+    <path
+      className="emblem-path"
+      d="M10.5 12.5H18.5C23.7 12.5 27.3 16.2 27.3 21.5C27.3 26.8 23.7 30.5 18.5 30.5H10.5V12.5Z"
+      stroke="var(--text-primary)"
+      strokeWidth="2.5"
       strokeLinejoin="round"
     />
-    <path
-      className="emblem-path"
-      d="M20 5V19M20 19L12.5 34M20 19L27.5 34"
-      stroke="var(--text-primary)"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-    <circle className="emblem-node" cx="20" cy="5" r="2.8" fill="var(--accent)" />
-    <circle className="emblem-node" cx="20" cy="19" r="2.4" fill="var(--accent)" />
-    <circle className="emblem-node" cx="12.5" cy="34" r="2.4" fill="var(--text-primary)" />
-    <circle className="emblem-node" cx="27.5" cy="34" r="2.4" fill="var(--text-primary)" />
+    {/* Active Cobalt Node */}
+    <circle className="emblem-node" cx="17.5" cy="21.5" r="3" fill="var(--accent)" />
   </svg>
 );

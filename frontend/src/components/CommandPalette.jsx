@@ -99,8 +99,13 @@ export const CommandPalette = ({
 
     // Problems (only search loaded problems, cap at 12 for snappy UX)
     let probCount = 0;
+    let unloadedCount = 0;
     for (const s of sheets) {
-      for (const p of s.problems || []) {
+      if (!s.problems || s.problems.length === 0) {
+        unloadedCount += 1;
+        continue;
+      }
+      for (const p of s.problems) {
         if (probCount >= 12) break;
         const matches =
           q &&
@@ -121,12 +126,31 @@ export const CommandPalette = ({
       }
     }
 
+    if (q && probCount === 0 && unloadedCount > 0) {
+      list.push({
+        id: 'search-hint-unloaded',
+        group: 'Tip',
+        label: `Open a sheet first to search its problems`,
+        hint: `${unloadedCount} sheet${unloadedCount > 1 ? 's' : ''} not yet loaded`,
+        icon: Layers,
+        run: () => onNavigate('/'),
+      });
+    }
+
     return list;
   }, [query, sheets, theme, user, onNavigate, onOpenSheet, onToggleTheme, onOpenLeetCode, onJumpToProblem]);
 
   useEffect(() => {
     setActiveIndex(0);
   }, [query]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const activeEl = cardRef.current?.querySelector('[role="option"][aria-selected="true"]');
+    if (activeEl instanceof HTMLElement) {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeIndex, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;

@@ -143,8 +143,15 @@ function computeStats(days = []) {
 
 export const ActivityHeatmap = ({ days, streakDays, isLive = false }) => {
   const [hovered, setHovered] = useState(null);
+  const scrollRef = React.useRef(null);
 
   const months = useMemo(() => buildMonthBlocks(days), [days]);
+
+  // Auto-scroll horizontally to the most recent month on mobile/narrow containers (F16)
+  React.useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [months.length]);
   const stats = useMemo(() => computeStats(days), [days]);
   const flatDates = useMemo(() => {
     const list = [];
@@ -204,7 +211,7 @@ export const ActivityHeatmap = ({ days, streakDays, isLive = false }) => {
         </span>
       </div>
 
-      <div className="lc-heatmap-scroll">
+      <div className="lc-heatmap-scroll" ref={scrollRef}>
         <div
           className="lc-heatmap-months"
           role="region"
@@ -261,7 +268,7 @@ export const ActivityHeatmap = ({ days, streakDays, isLive = false }) => {
       </div>
 
       <div className="heatmap-legend">
-        <span>Hover any square for daily breakdown</span>
+        <span>Select any square for daily breakdown</span>
         <div className="heatmap-legend-scale">
           <span>Less</span>
           {[0, 1, 2, 3, 4].map((lvl) => (

@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { animate } from 'animejs';
 import { Layers } from 'lucide-react';
 
 export const TopicMasteryRings = ({ metrics, sheetKey }) => {
   const svgRef = useRef(null);
+  const [activeIdx, setActiveIdx] = useState(null);
   const radii = [86, 68, 50, 32];
   const opacities = [1, 0.78, 0.56, 0.38];
 
@@ -35,6 +36,11 @@ export const TopicMasteryRings = ({ metrics, sheetKey }) => {
     });
   }, [metrics, sheetKey]);
 
+  const activeMetric = activeIdx !== null ? metrics[activeIdx] : null;
+  const avgPct = Math.round(
+    metrics.reduce((s, m) => s + m.percentage, 0) / Math.max(1, metrics.length)
+  );
+
   return (
     <div className="analytics-panel">
       <div className="analytics-panel-header">
@@ -52,11 +58,17 @@ export const TopicMasteryRings = ({ metrics, sheetKey }) => {
           height="196"
           fill="none"
           aria-label="Concentric topic mastery rings"
+          onMouseLeave={() => setActiveIdx(null)}
         >
           {metrics.slice(0, 4).map((metric, idx) => {
             const r = radii[idx];
+            const isDimmed = activeIdx !== null && activeIdx !== idx;
             return (
-              <g key={metric.id}>
+              <g
+                key={metric.id}
+                style={{ cursor: 'pointer', transition: 'opacity 160ms ease', opacity: isDimmed ? 0.25 : 1 }}
+                onMouseEnter={() => setActiveIdx(idx)}
+              >
                 <circle
                   cx="105"
                   cy="105"
@@ -71,8 +83,8 @@ export const TopicMasteryRings = ({ metrics, sheetKey }) => {
                   cy="105"
                   r={r}
                   stroke="var(--accent)"
-                  strokeOpacity={opacities[idx]}
-                  strokeWidth="9"
+                  strokeOpacity={activeIdx === idx ? 1 : opacities[idx]}
+                  strokeWidth={activeIdx === idx ? '11' : '9'}
                   strokeLinecap="round"
                   transform="rotate(-90 105 105)"
                 />
@@ -88,26 +100,33 @@ export const TopicMasteryRings = ({ metrics, sheetKey }) => {
             fontSize="16"
             fontWeight="600"
           >
-            {Math.round(
-              metrics.reduce((s, m) => s + m.percentage, 0) / Math.max(1, metrics.length)
-            )}
-            %
+            {activeMetric ? activeMetric.percentage : avgPct}%
           </text>
           <text
             x="105"
             y="118"
             textAnchor="middle"
             fill="var(--text-tertiary)"
-            fontSize="9"
+            fontSize="8.5"
             fontFamily="var(--font-mono)"
           >
-            AVG MASTERY
+            {activeMetric
+              ? activeMetric.label.slice(0, 12).toUpperCase()
+              : 'AVG MASTERY'}
           </text>
         </svg>
 
         <div className="rings-list">
           {metrics.slice(0, 4).map((metric, idx) => (
-            <div className="rings-list-item" key={metric.id}>
+            <button
+              type="button"
+              className={`rings-list-item rings-list-btn ${activeIdx === idx ? 'active' : ''}`}
+              key={metric.id}
+              onMouseEnter={() => setActiveIdx(idx)}
+              onMouseLeave={() => setActiveIdx(null)}
+              onFocus={() => setActiveIdx(idx)}
+              onBlur={() => setActiveIdx(null)}
+            >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)' }}>
                 <span
                   style={{
@@ -115,7 +134,7 @@ export const TopicMasteryRings = ({ metrics, sheetKey }) => {
                     height: 8,
                     borderRadius: 2,
                     background: 'var(--accent)',
-                    opacity: opacities[idx],
+                    opacity: activeIdx === idx ? 1 : opacities[idx],
                   }}
                 />
                 {metric.label}
@@ -123,7 +142,7 @@ export const TopicMasteryRings = ({ metrics, sheetKey }) => {
               <span className="mono" style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-xs)' }}>
                 {metric.solved}/{metric.total} · {metric.percentage}%
               </span>
-            </div>
+            </button>
           ))}
         </div>
       </div>

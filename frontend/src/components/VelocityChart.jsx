@@ -26,7 +26,7 @@ export const VelocityChart = ({ heatmapDays = [], fallbackData = [], isLive = fa
     return fallbackData.map((d) => ({ ...d, range: d.week }));
   }, [heatmapDays, fallbackData]);
 
-  const { pathD, areaD, points } = useMemo(() => {
+  const { pathD, areaD, points, peakVal } = useMemo(() => {
     const w = 640;
     const h = 156;
     const padX = 28;
@@ -51,7 +51,7 @@ export const VelocityChart = ({ heatmapDays = [], fallbackData = [], isLive = fa
     }
 
     const areaStr = `${dStr} L ${pts[pts.length - 1].x} ${h - padY} L ${pts[0].x} ${h - padY} Z`;
-    return { pathD: dStr, areaD: areaStr, points: pts };
+    return { pathD: dStr, areaD: areaStr, points: pts, peakVal: peak };
   }, [weeklyData]);
 
   useEffect(() => {
@@ -113,16 +113,31 @@ export const VelocityChart = ({ heatmapDays = [], fallbackData = [], isLive = fa
           </linearGradient>
         </defs>
 
-        {[30, 74, 118].map((y) => (
-          <line
-            key={y}
-            x1="28"
-            y1={y}
-            x2="612"
-            y2={y}
-            stroke="var(--border-hairline)"
-            strokeDasharray="3 5"
-          />
+        {[
+          { y: 30, label: peakVal },
+          { y: 74, label: Math.round(peakVal / 2) },
+          { y: 118, label: 0 },
+        ].map(({ y, label }) => (
+          <g key={y}>
+            <line
+              x1="28"
+              y1={y}
+              x2="612"
+              y2={y}
+              stroke="var(--border-hairline)"
+              strokeDasharray="3 5"
+            />
+            <text
+              x="22"
+              y={y + 3}
+              textAnchor="end"
+              fill="var(--text-tertiary)"
+              fontFamily="var(--font-mono)"
+              fontSize="9"
+            >
+              {label}
+            </text>
+          </g>
         ))}
 
         <path d={areaD} fill="url(#velocityArea)" />

@@ -157,6 +157,27 @@ export const ProblemWorkspace = ({
   const [difficultyFilter, setDifficultyFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [openTopics, setOpenTopics] = useState({});
+
+  // Auto-expand the first topic with unsolved problems when switching sheets (F5)
+  useEffect(() => {
+    const problems = sheet.problems || [];
+    if (problems.length === 0) return;
+    const topics = [];
+    const seen = new Set();
+    problems.forEach((p) => {
+      if (!seen.has(p.topic)) {
+        seen.add(p.topic);
+        topics.push(p.topic);
+      }
+    });
+    const firstUnsolvedTopic =
+      topics.find((t) => problems.some((p) => p.topic === t && !p.solved)) || topics[0];
+    if (firstUnsolvedTopic) {
+      setOpenTopics((prev) =>
+        Object.keys(prev).length === 0 ? { [firstUnsolvedTopic]: true } : prev
+      );
+    }
+  }, [sheet.id, sheet.problems.length]);
   const [highlightedId, setHighlightedId] = useState(null);
 
   const [activeNote, setActiveNote] = useState(null);
@@ -367,7 +388,12 @@ export const ProblemWorkspace = ({
       triggerTopicBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
 
-    if (nextSolved && revisitMap[problem.id]) {
+    const prevRevisit = revisitMap[problem.id];
+    const restoreRevisit = prevRevisit
+      ? () => setRevisitMap((prev) => ({ ...prev, [problem.id]: prevRevisit }))
+      : undefined;
+
+    if (nextSolved && prevRevisit) {
       setRevisitMap((prev) => {
         const next = { ...prev };
         delete next[problem.id];
@@ -375,19 +401,34 @@ export const ProblemWorkspace = ({
       });
     }
 
-    onToggleSolved(sheet.id, problem.id, wouldCompleteTopic);
+    onToggleSolved(
+      sheet.id,
+      problem.id,
+      wouldCompleteTopic,
+      restoreRevisit ? { onUndo: restoreRevisit } : undefined
+    );
   };
 
   const handleToggleRevisit = (problem, intervalDays = 3) => {
     const currentlyRevisit = getStatus(problem) === 'REVISIT';
     if (currentlyRevisit) {
+      const prevRevisit = revisitMap[problem.id];
+      const restoreRevisit = prevRevisit
+        ? () => setRevisitMap((prev) => ({ ...prev, [problem.id]: prevRevisit }))
+        : undefined;
       setRevisitMap((prev) => {
         const next = { ...prev };
         delete next[problem.id];
         return next;
       });
       if (onSetStatus) {
-        onSetStatus(sheet.id, problem.id, 'UNSOLVED');
+        onSetStatus(
+          sheet.id,
+          problem.id,
+          'UNSOLVED',
+          false,
+          restoreRevisit ? { onUndo: restoreRevisit } : undefined
+        );
       } else {
         onToggleSolved(sheet.id, problem.id, false);
       }
@@ -451,12 +492,14 @@ export const ProblemWorkspace = ({
 
     const pool = weakestPool.length > 0 ? weakestPool : candidates;
     const picked = pool[Math.floor(Math.random() * pool.length)];
+    const pickedStats = topicRatios.get(picked.topic) || { solved: 0, total: 1 };
 
     setViewMode('TOPICS');
     setQuery('');
     setStatusFilter('ALL');
     setOpenTopics((prev) => ({ ...prev, [picked.topic]: true }));
     setHighlightedId(picked.id);
+    onNotify?.(`Picked "${picked.title}" · ${picked.topic} (${pickedStats.solved}/${pickedStats.total} solved)`);
 
     if (pickScrollTimerRef.current) window.clearTimeout(pickScrollTimerRef.current);
     if (pickHighlightTimerRef.current) window.clearTimeout(pickHighlightTimerRef.current);
@@ -670,7 +713,7 @@ export const ProblemWorkspace = ({
                         </span>
                       </div>
                       <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', marginTop: 4 }}>
-                        {problem.topic} · Interval: {problem.intervalDays} days
+                        {problem.topic} · Interval: {problem.intervalDays}d (local schedule)
                       </p>
                     </div>
 
@@ -951,6 +994,42 @@ export const ProblemWorkspace = ({
         )}
       </div>
 
+      {/* Timer Replace Confirmation Modal (F7 — centered near attention) */}
+      {pendingTimerReplace && (
+        <div
+          className="drawer-backdrop"
+          style={{ justifyContent: 'center', alignItems: 'center', padding: 'var(--space-4)' }}
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="Replace active interview timer"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingTimerReplace(null);
+          }}
+        >
+          <div className="cmd-card" style={{ maxWidth: 420, padding: 'var(--space-5)' }}>
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: 'var(--space-2)' }}>
+              Replace active timer?
+            </h3>
+            <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', marginBottom: 'var(--space-5)' }}>
+              Stop the timer for <strong>{timer?.title}</strong> and start a {pendingTimerReplace.minutes}-minute session for{' '}
+              <strong>{pendingTimerReplace.problem.title}</strong>?
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
+              <button type="button" className="btn btn-ghost" onClick={() => setPendingTimerReplace(null)}>
+                Keep current
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => applyInterviewTimer(pendingTimerReplace.problem, pendingTimerReplace.minutes)}
+              >
+                Replace timer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Floating Interview Timer Pill */}
       {timer && (
         <div
@@ -958,32 +1037,6 @@ export const ProblemWorkspace = ({
           role="timer"
           aria-live="polite"
         >
-          {pendingTimerReplace ? (
-            <>
-              <span className="interview-timer-title" style={{ maxWidth: 220 }}>
-                Replace timer with &ldquo;{pendingTimerReplace.problem.title}&rdquo;?
-              </span>
-              <div className="interview-timer-controls">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ height: 28, padding: '0 10px', fontSize: 'var(--text-xs)' }}
-                  onClick={() => applyInterviewTimer(pendingTimerReplace.problem, pendingTimerReplace.minutes)}
-                >
-                  Replace
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  style={{ height: 28, padding: '0 8px', fontSize: 'var(--text-xs)' }}
-                  onClick={() => setPendingTimerReplace(null)}
-                >
-                  Keep
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
           <Timer size={16} />
           <div className="interview-timer-meta">
             <span className="interview-timer-title">{timer.title}</span>
@@ -1054,8 +1107,6 @@ export const ProblemWorkspace = ({
               <X size={13} />
             </button>
           </div>
-            </>
-          )}
         </div>
       )}
 
@@ -1065,29 +1116,37 @@ export const ProblemWorkspace = ({
           className="drawer-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={`Solution notes for ${activeNote.title}`}
+          aria-labelledby="note-drawer-title"
           onClick={(e) => {
             if (e.target === e.currentTarget) requestCloseNote();
           }}
         >
-          <div className="drawer-panel drawer-panel-wide" ref={noteDrawerRef}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div
+            className="drawer-panel drawer-panel-wide note-drawer"
+            ref={noteDrawerRef}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !revisionReadMode) {
+                e.preventDefault();
+                saveAndCloseNote();
+              }
+            }}
+          >
+            <div className="note-drawer-header">
+              <div className="note-drawer-heading">
+                <h3 id="note-drawer-title" className="note-drawer-title">
                   <span>{activeNote.title}</span>
                   {isNoteDirty && (
-                    <span className="badge badge-medium">Unsaved changes</span>
+                    <span className="badge badge-medium">Unsaved</span>
                   )}
                 </h3>
-                <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: 4 }}>
+                <p className="note-drawer-subtitle">
                   {activeNote.topic} · Personal complexity &amp; revision log
                 </p>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div className="note-drawer-actions">
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: 'var(--text-xs)', padding: '0.35rem 0.65rem' }}
+                  className="btn btn-secondary note-mode-btn"
                   onClick={() => setRevisionReadMode((prev) => !prev)}
                 >
                   {revisionReadMode ? <Edit3 size={13} /> : <BookOpen size={13} />}
@@ -1104,109 +1163,111 @@ export const ProblemWorkspace = ({
               </div>
             </div>
 
-            {revisionReadMode ? (
-              <div className="revision-card">
-                <div className="revision-complexity-row">
-                  <div className="revision-pill">
-                    <span>Time</span>
-                    <strong className="mono">{noteFields.timeComplexity || '—'}</strong>
+            <div className="note-drawer-body">
+              {revisionReadMode ? (
+                <div className="revision-card">
+                  <div className="revision-complexity-row">
+                    <div className="revision-pill">
+                      <span>Time</span>
+                      <strong className="mono">{noteFields.timeComplexity || '—'}</strong>
+                    </div>
+                    <div className="revision-pill">
+                      <span>Space</span>
+                      <strong className="mono">{noteFields.spaceComplexity || '—'}</strong>
+                    </div>
                   </div>
-                  <div className="revision-pill">
-                    <span>Space</span>
-                    <strong className="mono">{noteFields.spaceComplexity || '—'}</strong>
-                  </div>
-                </div>
 
-                <div>
-                  <h4 className="revision-heading">Intuition &amp; Approach</h4>
-                  <p className="revision-body">
-                    {noteFields.intuition || 'No approach saved yet. Switch to Edit to add one.'}
-                  </p>
-                </div>
-
-                {noteFields.edgeCases && (
                   <div>
-                    <h4 className="revision-heading">Edge Cases</h4>
-                    <p className="revision-body">{noteFields.edgeCases}</p>
+                    <h4 className="revision-heading">Intuition &amp; Approach</h4>
+                    <p className={`revision-body ${!noteFields.intuition ? 'revision-empty' : ''}`}>
+                      {noteFields.intuition || 'No approach saved yet. Switch to Edit to add one.'}
+                    </p>
                   </div>
-                )}
 
-                {noteFields.code && (
-                  <div>
-                    <h4 className="revision-heading">Code Snippet</h4>
-                    <pre className="revision-code mono">{noteFields.code}</pre>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="note-form-grid">
-                <label className="auth-field">
-                  <span>Intuition / Approach</span>
-                  <textarea
-                    className="textarea"
-                    style={{ minHeight: 92 }}
-                    placeholder="Key pattern, invariant, or why this approach works..."
-                    value={noteFields.intuition}
-                    onChange={(e) =>
-                      setNoteFields((prev) => ({ ...prev, intuition: e.target.value }))
-                    }
-                  />
-                </label>
+                  {noteFields.edgeCases && (
+                    <div>
+                      <h4 className="revision-heading">Edge Cases</h4>
+                      <p className="revision-body">{noteFields.edgeCases}</p>
+                    </div>
+                  )}
 
-                <div className="note-complexity-grid">
-                  <label className="auth-field">
-                    <span>Time Complexity</span>
-                    <input
-                      type="text"
-                      className="input mono"
-                      placeholder="e.g. O(n log n)"
-                      value={noteFields.timeComplexity}
+                  {noteFields.code && (
+                    <div>
+                      <h4 className="revision-heading">Code Snippet</h4>
+                      <pre className="revision-code mono">{noteFields.code}</pre>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="note-form-grid">
+                  <label className="note-field">
+                    <span>Intuition / Approach</span>
+                    <textarea
+                      data-autofocus
+                      className="textarea note-textarea"
+                      placeholder="Key pattern, invariant, or why this approach works..."
+                      value={noteFields.intuition}
                       onChange={(e) =>
-                        setNoteFields((prev) => ({ ...prev, timeComplexity: e.target.value }))
+                        setNoteFields((prev) => ({ ...prev, intuition: e.target.value }))
                       }
                     />
                   </label>
-                  <label className="auth-field">
-                    <span>Space Complexity</span>
+
+                  <div className="note-complexity-grid">
+                    <label className="note-field">
+                      <span>Time Complexity</span>
+                      <input
+                        type="text"
+                        className="input note-input mono"
+                        placeholder="e.g. O(n log n)"
+                        value={noteFields.timeComplexity}
+                        onChange={(e) =>
+                          setNoteFields((prev) => ({ ...prev, timeComplexity: e.target.value }))
+                        }
+                      />
+                    </label>
+                    <label className="note-field">
+                      <span>Space Complexity</span>
+                      <input
+                        type="text"
+                        className="input note-input mono"
+                        placeholder="e.g. O(1)"
+                        value={noteFields.spaceComplexity}
+                        onChange={(e) =>
+                          setNoteFields((prev) => ({ ...prev, spaceComplexity: e.target.value }))
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <label className="note-field">
+                    <span>Edge Cases</span>
                     <input
                       type="text"
-                      className="input mono"
-                      placeholder="e.g. O(1)"
-                      value={noteFields.spaceComplexity}
+                      className="input note-input"
+                      placeholder="Empty array, duplicates, negative values, integer overflow..."
+                      value={noteFields.edgeCases}
                       onChange={(e) =>
-                        setNoteFields((prev) => ({ ...prev, spaceComplexity: e.target.value }))
+                        setNoteFields((prev) => ({ ...prev, edgeCases: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label className="note-field">
+                    <span>Code Snippet <em className="note-optional">(optional)</em></span>
+                    <textarea
+                      className="textarea note-textarea note-textarea-code mono"
+                      placeholder={'// Paste your clean final solution snippet here...'}
+                      spellCheck={false}
+                      value={noteFields.code}
+                      onChange={(e) =>
+                        setNoteFields((prev) => ({ ...prev, code: e.target.value }))
                       }
                     />
                   </label>
                 </div>
-
-                <label className="auth-field">
-                  <span>Edge Cases</span>
-                  <input
-                    type="text"
-                    className="input"
-                    placeholder="Empty array, duplicates, negative values, integer overflow..."
-                    value={noteFields.edgeCases}
-                    onChange={(e) =>
-                      setNoteFields((prev) => ({ ...prev, edgeCases: e.target.value }))
-                    }
-                  />
-                </label>
-
-                <label className="auth-field">
-                  <span>Code Snippet (optional)</span>
-                  <textarea
-                    className="textarea mono"
-                    style={{ minHeight: 120, fontSize: '0.8rem' }}
-                    placeholder={'// Paste your clean final solution snippet here...'}
-                    value={noteFields.code}
-                    onChange={(e) =>
-                      setNoteFields((prev) => ({ ...prev, code: e.target.value }))
-                    }
-                  />
-                </label>
-              </div>
-            )}
+              )}
+            </div>
 
             {confirmDiscardNote && (
               <div className="dirty-confirm-bar" role="alert">
@@ -1235,7 +1296,7 @@ export const ProblemWorkspace = ({
               </div>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)' }}>
+            <div className="note-drawer-footer">
               <button type="button" className="btn btn-secondary" onClick={requestCloseNote}>
                 Close
               </button>

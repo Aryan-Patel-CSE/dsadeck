@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -17,6 +17,11 @@ const FOCUSABLE_SELECTOR = [
  * - Restores focus to the triggering element on close
  */
 export function useModalBehavior(isOpen, onClose, containerRef) {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -37,7 +42,7 @@ export function useModalBehavior(isOpen, onClose, containerRef) {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current?.();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -69,5 +74,5 @@ export function useModalBehavior(isOpen, onClose, containerRef) {
         previouslyFocused.focus();
       }
     };
-  }, [isOpen, onClose, containerRef]);
+  }, [isOpen, containerRef]);
 }

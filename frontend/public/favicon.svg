@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="6" fill="#0B0F0E"/>
-  <path d="M16 7L9 19H23L16 7Z" stroke="#2DD4BF" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M16 7V15M16 15L11.5 23.5M16 15L20.5 23.5" stroke="#2DD4BF" stroke-width="1.8" stroke-linecap="round"/>
-  <circle cx="16" cy="7" r="2.2" fill="#2DD4BF"/>
-  <circle cx="11.5" cy="23.5" r="2" fill="#ECF4F2"/>
-  <circle cx="20.5" cy="23.5" r="2" fill="#ECF4F2"/>
+  <rect width="32" height="32" rx="6" fill="#090C12"/>
+  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="5.25" stroke="#5B8DEF" stroke-opacity="0.32" stroke-width="1.5"/>
+  <!-- Stacked Deck Back Card -->
+  <path d="M12 8.5H18.5C22.64 8.5 25.5 11.4 25.5 15.5C25.5 19.6 22.64 22.5 18.5 22.5" stroke="#5B8DEF" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round"/>
+  <!-- Front Architectural 'D' Frame -->
+  <path d="M8.5 10.5H15C19.14 10.5 22 13.4 22 17.5C22 21.6 19.14 24.5 15 24.5H8.5V10.5Z" stroke="#EEF2F8" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Active Algorithm Node -->
+  <circle cx="14.2" cy="17.5" r="2.4" fill="#5B8DEF"/>
 </svg>

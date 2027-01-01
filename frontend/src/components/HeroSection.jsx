@@ -74,9 +74,9 @@ export const HeroSection = ({
           </h1>
 
           <p className="hero-lead hero-reveal" style={{ marginInline: 'auto', maxWidth: '58ch' }}>
-            Move your cursor across the graph or click to send a pulse.
-            Pick one curated roadmap — Striver 180, NeetCode 150, Blind 75, Striver A2Z,
-            Kunal Kushwaha, or Apna College 375.
+            One calm workspace to track canonical DSA sheets, daily streaks, and structured
+            revision notes — Striver 180, NeetCode 150, Blind 75, Striver A2Z,
+            Kunal Kushwaha, and Apna College 375.
           </p>
 
           <div className="hero-actions hero-reveal" style={{ justifyContent: 'center' }}>
@@ -106,11 +106,8 @@ export const HeroSection = ({
               </span>
             </div>
             <div className="hero-meta-item">
-              <span className="hero-meta-value" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Globe size={16} style={{ color: 'var(--accent)' }} />
-                {BRAND.domain}
-              </span>
-              <span className="hero-meta-label">{sheetCount} curated DSA tracks</span>
+              <span className="hero-meta-value">{sheetCount} tracks</span>
+              <span className="hero-meta-label">Curated DSA roadmaps</span>
             </div>
           </div>
         </div>

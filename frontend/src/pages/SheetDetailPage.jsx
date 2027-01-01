@@ -11,6 +11,8 @@ import { ShareProgressModal, computeRank, computeSheetXP } from '../components/S
 
 export const SheetDetailPage = ({
   sheet,
+  sheets = [],
+  onOpenSheet,
   heatmapDays,
   velocityData,
   streakDays,
@@ -133,11 +135,25 @@ export const SheetDetailPage = ({
       {/* Dedicated Sheet Hero Header */}
       <section className="section" style={{ paddingTop: 'var(--space-5)', paddingBottom: 'var(--space-5)' }}>
         <div className="container" ref={headerRef}>
-          <div className="sheet-page-reveal" style={{ marginBottom: 'var(--space-5)' }}>
+          <div className="sheet-page-reveal sheet-top-bar" style={{ marginBottom: 'var(--space-5)' }}>
             <button type="button" className="btn btn-ghost" onClick={onBackToSheets} style={{ paddingLeft: 0 }}>
               <ArrowLeft size={16} />
               All sheets
             </button>
+            {sheets.length > 1 && onOpenSheet && (
+              <select
+                className="input sheet-mobile-switcher"
+                aria-label="Switch DSA sheet"
+                value={sheet.slug}
+                onChange={(e) => onOpenSheet(e.target.value)}
+              >
+                {sheets.map((s) => (
+                  <option key={s.id} value={s.slug}>
+                    {s.shortTitle || s.title}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           {shouldShowSafeguard && (
@@ -170,6 +186,10 @@ export const SheetDetailPage = ({
                 {sheet.title}
               </h1>
               <p className="section-subtitle">{sheet.description}</p>
+              <span className="sheet-sync-meta">
+                <Info size={12} aria-hidden="true" />
+                {isLive ? 'Cloud synced' : 'Preview mode'}
+              </span>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)' }}>
@@ -185,16 +205,6 @@ export const SheetDetailPage = ({
                 <Trophy size={12} style={{ color: 'var(--accent)' }} />
                 {countsPending ? '—' : `${rank.title} · `}
                 <span className="mono">{countsPending ? '— XP' : `${xp} XP`}</span>
-              </span>
-              <span
-                className="badge"
-                style={{
-                  background: isLive ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                  color: isLive ? 'var(--accent)' : 'var(--text-secondary)',
-                }}
-              >
-                <Info size={12} />
-                {isLive ? 'Cloud synced' : 'Preview mode'}
               </span>
               <button
                 type="button"
@@ -235,13 +245,6 @@ export const SheetDetailPage = ({
               <span>
                 <span className="mono" style={{ color: 'var(--diff-hard)', fontWeight: 600 }}>{countsPending ? '—' : diffCounts.HARD}</span>
                 <span style={{ color: 'var(--text-tertiary)', fontSize: 'var(--text-xs)' }}>Hard</span>
-              </span>
-              <span>
-                <span className="mono" style={{ color: 'var(--accent)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                  <Zap size={12} />
-                  {countsPending ? '—' : xp}
-                </span>
-                <span style={{ color: 'var(--text-tertiary)', fontSize: 'var(--text-xs)' }}>XP</span>
               </span>
             </div>
           </div>

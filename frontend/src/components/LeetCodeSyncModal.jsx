@@ -127,7 +127,14 @@ export const LeetCodeSyncModal = ({ user, onClose, onUserUpdated, onSynced }) =>
             ) : (
               <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: 1 }} />
             )}
-            <span>{status.text}</span>
+            <span>
+              {status.text}
+              {status.type === 'error' && (
+                <span style={{ display: 'block', marginTop: 2, opacity: 0.85, fontWeight: 400 }}>
+                  Check your LeetCode username spelling and ensure your profile is public, then retry.
+                </span>
+              )}
+            </span>
           </div>
         )}
 

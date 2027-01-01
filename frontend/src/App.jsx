@@ -217,17 +217,23 @@ export function App() {
     };
   }, [accountMenuOpen]);
 
-  const showToast = useCallback((msg, variant = 'success') => {
+  const showToast = useCallback((msg, optionsOrVariant = 'success') => {
+    const opts =
+      typeof optionsOrVariant === 'string'
+        ? { variant: optionsOrVariant }
+        : optionsOrVariant || {};
     const resolvedVariant =
-      variant === 'error' ||
+      opts.variant === 'error' ||
       /unable|could not|failed|error/i.test(String(msg || ''))
         ? 'error'
-        : variant;
-    setToast({ message: msg, variant: resolvedVariant });
+        : opts.variant || 'success';
+    const onUndo = typeof opts.onUndo === 'function' ? opts.onUndo : null;
+    const duration = onUndo ? 6000 : 3600;
+    setToast({ message: msg, variant: resolvedVariant, onUndo });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
       setToast((prev) => (prev?.message === msg ? null : prev));
-    }, 3600);
+    }, duration);
   }, []);
 
   const navigate = useCallback((to) => {
@@ -465,7 +471,7 @@ export function App() {
     );
   };
 
-  const handleSetStatus = async (sheetId, problemId, nextStatus, completedTopic = false) => {
+  const handleSetStatus = async (sheetId, problemId, nextStatus, completedTopic = false, meta = {}) => {
     const targetProblem = sheets
       .find((s) => s.id === sheetId)
       ?.problems.find((p) => p.id === problemId);
@@ -478,9 +484,28 @@ export function App() {
 
     patchProblem(sheetId, problemId, { solved: nextSolved, status: nextStatus }, delta);
 
-    if (completedTopic) showToast('Topic mastered — 100% completed.');
-    else if (nextStatus === 'REVISIT') showToast('Added to Revisit Queue.');
-    else if (prevStatus === 'REVISIT') showToast('Removed from Revisit Queue.');
+    const onUndo =
+      typeof meta.onUndo === 'function'
+        ? () => {
+            meta.onUndo();
+            handleSetStatus(sheetId, problemId, prevStatus, false, { silent: true });
+          }
+        : undefined;
+
+    if (!meta.silent) {
+      if (completedTopic) {
+        showToast('Topic mastered — 100% completed.', onUndo ? { onUndo } : 'success');
+      } else if (nextStatus === 'REVISIT') {
+        showToast('Added to Revisit Queue.');
+      } else if (prevStatus === 'REVISIT' && onUndo) {
+        showToast(
+          nextSolved ? 'Solved & removed from Revisit Queue.' : 'Removed from Revisit Queue.',
+          { onUndo }
+        );
+      } else if (prevStatus === 'REVISIT') {
+        showToast('Removed from Revisit Queue.');
+      }
+    }
 
     if (!isLive) return;
     try {
@@ -492,7 +517,7 @@ export function App() {
     }
   };
 
-  const handleToggleSolved = (sheetId, problemId, completedTopic) => {
+  const handleToggleSolved = (sheetId, problemId, completedTopic, meta) => {
     const targetProblem = sheets
       .find((s) => s.id === sheetId)
       ?.problems.find((p) => p.id === problemId);
@@ -501,7 +526,8 @@ export function App() {
       sheetId,
       problemId,
       targetProblem.solved ? 'UNSOLVED' : 'SOLVED',
-      completedTopic
+      completedTopic,
+      meta
     );
   };
 
@@ -772,6 +798,8 @@ export function App() {
         <Suspense fallback={<WorkspaceSkeleton />}>
           <SheetDetailPage
             sheet={matchedSheet}
+            sheets={sheets}
+            onOpenSheet={handleOpenSheet}
             heatmapDays={heatmapDays}
             velocityData={VELOCITY_DATA}
             streakDays={streakDays}
@@ -927,6 +955,20 @@ export function App() {
             <CheckCircle2 size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
           )}
           <span>{typeof toast === 'string' ? toast : toast.message}</span>
+          {toast.onUndo && (
+            <button
+              type="button"
+              className="btn btn-secondary toast-undo-btn"
+              onClick={() => {
+                if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+                const fn = toast.onUndo;
+                setToast(null);
+                fn();
+              }}
+            >
+              Undo
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost"
