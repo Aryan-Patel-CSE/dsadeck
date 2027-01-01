@@ -27,9 +27,11 @@ const envOrigins = (process.env.CLIENT_URL || '')
   .split(',')
   .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean);
-const allowedOrigins = Array.from(
-  new Set([...envOrigins, 'http://localhost:5173', 'http://localhost:5174'])
-);
+const devOrigins =
+  process.env.NODE_ENV !== 'production'
+    ? ['http://localhost:5173', 'http://localhost:5174']
+    : [];
+const allowedOrigins = Array.from(new Set([...envOrigins, ...devOrigins]));
 
 app.use(
   cors({
@@ -76,8 +78,20 @@ app.get('/health', (_req, res) => {
   });
 });
 
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 240,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many requests. Please slow down and try again shortly.',
+  },
+});
+
 app.set('trust proxy', 1);
 
+app.use('/api/v1', apiLimiter);
 app.use('/api/v1/auth', authLimiter, authRoutes);
 app.use('/api/v1/sheets', sheetsRoutes);
 app.use('/api/v1/progress', progressRoutes);

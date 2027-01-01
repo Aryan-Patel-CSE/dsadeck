@@ -2,20 +2,29 @@ import { readStorageWithLegacy, removeStorageWithLegacy, writeStorage } from './
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
-const ACCESS_KEY = 'dsadeck-access-token';
-const REFRESH_KEY = 'dsadeck-refresh-token';
 const USER_KEY = 'dsadeck-user-cache';
 
 const LEGACY_ACCESS_KEY = 'algoflow-access-token';
 const LEGACY_REFRESH_KEY = 'algoflow-refresh-token';
 const LEGACY_USER_KEY = 'algoflow-user-cache';
 
+// Short-lived access token lives in memory only (never in localStorage).
+// Long-lived refresh token is delivered strictly via HttpOnly cookie.
+let memoryAccessToken = null;
+
+function purgeLegacyTokenStorage() {
+  removeStorageWithLegacy('dsadeck-access-token', LEGACY_ACCESS_KEY);
+  removeStorageWithLegacy('dsadeck-refresh-token', LEGACY_REFRESH_KEY);
+}
+
+purgeLegacyTokenStorage();
+
 export function getAccessToken() {
-  return readStorageWithLegacy(ACCESS_KEY, LEGACY_ACCESS_KEY);
+  return memoryAccessToken;
 }
 
 export function getRefreshToken() {
-  return readStorageWithLegacy(REFRESH_KEY, LEGACY_REFRESH_KEY);
+  return null;
 }
 
 export function getCachedUser() {
@@ -32,33 +41,31 @@ export function saveCachedUser(user) {
   else removeStorageWithLegacy(USER_KEY, LEGACY_USER_KEY);
 }
 
-export function saveTokens({ accessToken, refreshToken }) {
-  if (accessToken) writeStorage(ACCESS_KEY, accessToken);
-  if (refreshToken) writeStorage(REFRESH_KEY, refreshToken);
+export function saveTokens({ accessToken }) {
+  if (accessToken) memoryAccessToken = accessToken;
+  purgeLegacyTokenStorage();
 }
 
 export function clearTokens() {
-  removeStorageWithLegacy(ACCESS_KEY, LEGACY_ACCESS_KEY);
-  removeStorageWithLegacy(REFRESH_KEY, LEGACY_REFRESH_KEY);
+  memoryAccessToken = null;
+  purgeLegacyTokenStorage();
   removeStorageWithLegacy(USER_KEY, LEGACY_USER_KEY);
 }
 
 let refreshPromise = null;
 
 async function tryRefreshTokens() {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
-
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
         const res = await fetch(`${API_BASE}/auth/refresh`, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken }),
+          body: JSON.stringify({}),
         });
         if (!res.ok) {
-          // Only wipe session if the refresh token is actually rejected (401/403)
+          // Only wipe session if the refresh cookie is actually rejected (401/403)
           if (res.status === 401 || res.status === 403) {
             clearTokens();
           }
@@ -93,6 +100,7 @@ export async function apiRequest(path, options = {}, retry = true) {
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
+      credentials: 'include',
       headers,
     });
   } catch {

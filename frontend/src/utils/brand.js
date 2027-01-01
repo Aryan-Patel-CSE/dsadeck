@@ -47,3 +47,16 @@ export function removeStorageWithLegacy(key, legacyKey) {
     // Ignore storage errors
   }
 }
+
+export function getSafeExternalUrl(url) {
+  if (typeof url !== 'string') return '#';
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+    return '#';
+  } catch {
+    return '#';
+  }
+}

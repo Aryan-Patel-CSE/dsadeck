@@ -128,7 +128,7 @@ export const HomePage = ({
               {
                 title: 'Full Foundations',
                 subtitle: 'Comprehensive end-to-end DSA tracks',
-                slugs: ['striver-a2z', 'kunal-kushwaha', 'apna-college-375'],
+                slugs: ['striver-sheet', 'kunal-kushwaha-java-dsa', 'apna-college-375'],
               },
             ].map((group) => {
               const groupSheets = sheets.filter((s) => group.slugs.includes(s.slug));

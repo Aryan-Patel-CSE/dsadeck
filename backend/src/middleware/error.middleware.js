@@ -3,17 +3,20 @@ export const errorHandler = (err, req, res, _next) => {
   let message = err.message || 'Internal Server Error';
   let errors;
 
+  const isProd = process.env.NODE_ENV === 'production';
+
   if (err.name === 'CastError') {
     statusCode = 400;
-    message = `Invalid ${err.path}: ${err.value}`;
+    message = isProd ? 'Invalid resource identifier.' : `Invalid ${err.path}: ${err.value}`;
   }
 
   if (err.code === 11000) {
     statusCode = 409;
     const fields = Object.keys(err.keyPattern || err.keyValue || {});
-    message = fields.length
-      ? `Duplicate value for field(s): ${fields.join(', ')}`
-      : 'Resource already exists.';
+    message =
+      !isProd && fields.length
+        ? `Duplicate value for field(s): ${fields.join(', ')}`
+        : 'Resource already exists.';
   }
 
   if (err.name === 'ValidationError') {

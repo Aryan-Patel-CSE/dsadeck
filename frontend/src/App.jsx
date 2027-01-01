@@ -102,9 +102,7 @@ export function App() {
     return current === 'light' ? 'light' : 'dark';
   });
 
-  const [user, setUser] = useState(() => {
-    return getAccessToken() || getRefreshToken() ? getCachedUser() : null;
-  });
+  const [user, setUser] = useState(() => getCachedUser());
   const [isLive, setIsLive] = useState(false);
   const [pendingSheetSlug, setPendingSheetSlug] = useState(null);
   const [lcModalOpen, setLcModalOpen] = useState(false);
@@ -359,11 +357,11 @@ export function App() {
     [loadLiveWorkspace, showToast]
   );
 
-  // Restore session if access or refresh token exists
+  // Restore session via HttpOnly refresh cookie if user was previously signed in
   useEffect(() => {
     const token = getAccessToken();
-    const refreshToken = getRefreshToken();
-    if (!token && !refreshToken) return;
+    const cached = getCachedUser();
+    if (!token && !cached) return;
 
     let cancelled = false;
     (async () => {

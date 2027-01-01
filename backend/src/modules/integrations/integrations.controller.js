@@ -156,6 +156,17 @@ export const linkLeetCode = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
+    if (user.leetcodeLastSyncedAt) {
+      const elapsed = Date.now() - new Date(user.leetcodeLastSyncedAt).getTime();
+      if (elapsed < SYNC_COOLDOWN_MS) {
+        const waitSeconds = Math.ceil((SYNC_COOLDOWN_MS - elapsed) / 1000);
+        return res.status(429).json({
+          success: false,
+          message: `Synced recently. Please wait ${waitSeconds}s before connecting again.`,
+        });
+      }
+    }
+
     const lcData = await fetchLeetCodeOrRespond(username, res);
     if (!lcData) return undefined;
 

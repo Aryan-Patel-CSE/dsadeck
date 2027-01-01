@@ -7,6 +7,44 @@ import { generateTokens, verifyRefreshToken } from '../../utils/jwt.js';
 
 const SALT_ROUNDS = 10;
 
+const REFRESH_COOKIE_NAME = 'dsadeck_refresh';
+const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+const setRefreshCookie = (res, token) => {
+  res.cookie(REFRESH_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    maxAge: REFRESH_COOKIE_MAX_AGE_MS,
+    path: '/api/v1/auth',
+  });
+};
+
+const clearRefreshCookie = (res) => {
+  res.clearCookie(REFRESH_COOKIE_NAME, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    path: '/api/v1/auth',
+  });
+};
+
+const parseCookieHeader = (cookieHeader = '') => {
+  const cookies = {};
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    try {
+      cookies[key] = decodeURIComponent(val);
+    } catch {
+      cookies[key] = val;
+    }
+  }
+  return cookies;
+};
+
 // Fast SHA-256 hash for high-entropy JWT refresh tokens
 // (avoids slow pure-JS bcrypt + bcrypt's 72-byte truncation limit)
 const hashRefreshToken = (token) =>
@@ -78,13 +116,14 @@ export const register = async (req, res, next) => {
       refreshToken: hashRefreshToken(refreshToken),
     });
 
+    setRefreshCookie(res, refreshToken);
+
     return res.status(201).json({
       success: true,
       message: 'User registered successfully.',
       data: {
         user: sanitizeUser(user),
         accessToken,
-        refreshToken,
       },
     });
   } catch (error) {
@@ -107,7 +146,7 @@ export const login = async (req, res, next) => {
     if (!user.passwordHash) {
       return res.status(401).json({
         success: false,
-        message: 'This account uses Google Sign-In. Please click "Sign in with Google".',
+        message: 'Invalid email or password.',
       });
     }
 
@@ -122,6 +161,7 @@ export const login = async (req, res, next) => {
     const { accessToken, refreshToken } = generateTokens(user);
     user.refreshToken = hashRefreshToken(refreshToken);
     await user.save();
+    setRefreshCookie(res, refreshToken);
 
     return res.status(200).json({
       success: true,
@@ -129,7 +169,6 @@ export const login = async (req, res, next) => {
       data: {
         user: sanitizeUser(user),
         accessToken,
-        refreshToken,
       },
     });
   } catch (error) {
@@ -197,8 +236,15 @@ export const googleAuth = async (req, res, next) => {
         refreshToken: hashRefreshToken(refreshToken),
       });
     } else {
+      // Prevent pre-account takeover: if linking a verified Google identity onto
+      // an unverified local password account, clear password & reset tokens and
+      // revoke any prior refresh session.
       if (!user.googleId) {
         user.googleId = googleId;
+        user.authProvider = 'google';
+        user.passwordHash = null;
+        user.passwordResetTokenHash = null;
+        user.passwordResetExpiresAt = null;
       }
       if (avatarUrl && user.avatarUrl !== avatarUrl) {
         user.avatarUrl = avatarUrl;
@@ -208,13 +254,14 @@ export const googleAuth = async (req, res, next) => {
       await user.save();
     }
 
+    setRefreshCookie(res, refreshToken);
+
     return res.status(200).json({
       success: true,
       message: 'Signed in with Google successfully.',
       data: {
         user: sanitizeUser(user),
         accessToken,
-        refreshToken,
       },
     });
   } catch (error) {
@@ -302,12 +349,20 @@ export const resetPassword = async (req, res, next) => {
 
 export const refresh = async (req, res, next) => {
   try {
-    const { refreshToken } = req.body;
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const refreshToken = cookies[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+    if (!refreshToken) {
+      return res.status(401).json({
+        success: false,
+        message: 'Refresh token is missing. Please log in again.',
+      });
+    }
 
     let decoded;
     try {
       decoded = verifyRefreshToken(refreshToken);
     } catch (error) {
+      clearRefreshCookie(res);
       return res.status(401).json({
         success: false,
         message:
@@ -317,8 +372,9 @@ export const refresh = async (req, res, next) => {
       });
     }
 
-    const user = await User.findById(decoded.sub);
+    const user = await User.findById(decoded.sub).select('email refreshToken');
     if (!user || !user.refreshToken) {
+      clearRefreshCookie(res);
       return res.status(401).json({
         success: false,
         message: 'Invalid or revoked refresh token.',
@@ -327,20 +383,38 @@ export const refresh = async (req, res, next) => {
 
     const isMatch = await verifyStoredRefreshToken(refreshToken, user.refreshToken);
     if (!isMatch) {
+      // Reuse of a rotated/revoked token: invalidate the active session
+      await User.findByIdAndUpdate(decoded.sub, { refreshToken: null });
+      clearRefreshCookie(res);
       return res.status(401).json({
         success: false,
-        message: 'Refresh token does not match active session.',
+        message: 'Refresh token reuse detected. Session revoked — please log in again.',
       });
     }
 
     const tokens = generateTokens(user);
-    user.refreshToken = hashRefreshToken(tokens.refreshToken);
-    await user.save();
+    const newHash = hashRefreshToken(tokens.refreshToken);
+
+    // Atomic compare-and-swap prevents concurrent refresh race conditions
+    const rotated = await User.findOneAndUpdate(
+      { _id: decoded.sub, refreshToken: user.refreshToken },
+      { $set: { refreshToken: newHash } },
+      { returnDocument: 'after' }
+    );
+    if (!rotated) {
+      clearRefreshCookie(res);
+      return res.status(401).json({
+        success: false,
+        message: 'Refresh token has already been rotated. Please log in again.',
+      });
+    }
+
+    setRefreshCookie(res, tokens.refreshToken);
 
     return res.status(200).json({
       success: true,
       message: 'Token refreshed successfully.',
-      data: tokens,
+      data: { accessToken: tokens.accessToken },
     });
   } catch (error) {
     return next(error);
@@ -350,6 +424,7 @@ export const refresh = async (req, res, next) => {
 export const logout = async (req, res, next) => {
   try {
     await User.findByIdAndUpdate(req.user.id, { refreshToken: null });
+    clearRefreshCookie(res);
 
     return res.status(200).json({
       success: true,

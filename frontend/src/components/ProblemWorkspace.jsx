@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { triggerTopicBurst } from '../utils/burst.js';
 import { useModalBehavior } from '../utils/useModalBehavior.js';
-import { SHORTCUT_KBD, readStorageWithLegacy, writeStorage } from '../utils/brand.js';
+import { SHORTCUT_KBD, getSafeExternalUrl, readStorageWithLegacy, writeStorage } from '../utils/brand.js';
 
 const DIFF_LABELS = {
   EASY: 'Easy',
@@ -687,7 +687,7 @@ export const ProblemWorkspace = ({
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <a
                           className="problem-title problem-title-link"
-                          href={problem.platformUrl}
+                          href={getSafeExternalUrl(problem.platformUrl)}
                           target="_blank"
                           rel="noreferrer"
                           aria-label={`Open ${problem.title} on ${problem.platformLabel}`}
@@ -741,7 +741,7 @@ export const ProblemWorkspace = ({
                       </button>
 
                       <a
-                        href={problem.platformUrl}
+                        href={getSafeExternalUrl(problem.platformUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="btn btn-ghost"
@@ -912,7 +912,7 @@ export const ProblemWorkspace = ({
                                 <div className="problem-title-wrap">
                                   <a
                                     className="problem-title problem-title-link"
-                                    href={problem.platformUrl}
+                                    href={getSafeExternalUrl(problem.platformUrl)}
                                     target="_blank"
                                     rel="noreferrer"
                                     aria-label={`Open ${problem.title} on ${problem.platformLabel}`}
