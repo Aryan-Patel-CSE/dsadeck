@@ -146,7 +146,9 @@ const CheckIcon = ({ checked }) => {
 export const ProblemWorkspace = ({
   sheet,
   focusedProblemId,
+  requestedTopic,
   onClearFocusedProblem,
+  onClearRequestedTopic,
   onToggleSolved,
   onSetStatus,
   onSaveNote,
@@ -158,26 +160,10 @@ export const ProblemWorkspace = ({
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [openTopics, setOpenTopics] = useState({});
 
-  // Auto-expand the first topic with unsolved problems when switching sheets (F5)
+  // Keep all topic accordions collapsed by default when opening or switching sheets
   useEffect(() => {
-    const problems = sheet.problems || [];
-    if (problems.length === 0) return;
-    const topics = [];
-    const seen = new Set();
-    problems.forEach((p) => {
-      if (!seen.has(p.topic)) {
-        seen.add(p.topic);
-        topics.push(p.topic);
-      }
-    });
-    const firstUnsolvedTopic =
-      topics.find((t) => problems.some((p) => p.topic === t && !p.solved)) || topics[0];
-    if (firstUnsolvedTopic) {
-      setOpenTopics((prev) =>
-        Object.keys(prev).length === 0 ? { [firstUnsolvedTopic]: true } : prev
-      );
-    }
-  }, [sheet.id, sheet.problems.length]);
+    setOpenTopics({});
+  }, [sheet.id]);
   const [highlightedId, setHighlightedId] = useState(null);
 
   const [activeNote, setActiveNote] = useState(null);
@@ -274,6 +260,24 @@ export const ProblemWorkspace = ({
     }, 1000);
     return () => window.clearInterval(id);
   }, [timer?.running, onNotify]);
+
+  // Handle jump-to-topic from Topic Mastery Rings
+  useEffect(() => {
+    if (!requestedTopic?.topic) return;
+    const topicName = requestedTopic.topic;
+    setViewMode('TOPICS');
+    setQuery('');
+    setDifficultyFilter('ALL');
+    setStatusFilter('ALL');
+    setOpenTopics((prev) => ({ ...prev, [topicName]: true }));
+
+    const tId = window.setTimeout(() => {
+      const slugId = `topic-acc-${topicName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+      document.getElementById(slugId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (onClearRequestedTopic) onClearRequestedTopic();
+    }, 90);
+    return () => window.clearTimeout(tId);
+  }, [requestedTopic, onClearRequestedTopic]);
 
   // Handle jump-to-problem from Command Palette
   useEffect(() => {
@@ -847,7 +851,12 @@ export const ProblemWorkspace = ({
                   const isOpen = hasActiveFilters ? true : Boolean(openTopics[topic]);
 
                   return (
-                    <div className="accordion-item" key={topic} data-open={isOpen ? 'true' : 'false'}>
+                    <div
+                      className="accordion-item"
+                      key={topic}
+                      id={`topic-acc-${topic.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                      data-open={isOpen ? 'true' : 'false'}
+                    >
                       <button
                         type="button"
                         className="accordion-trigger"

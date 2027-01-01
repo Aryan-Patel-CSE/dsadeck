@@ -32,6 +32,12 @@ export const SheetDetailPage = ({
   const headerRef = useRef(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [pageTab, setPageTab] = useState('PROBLEMS'); // 'PROBLEMS' | 'ANALYTICS'
+  const [requestedTopic, setRequestedTopic] = useState(null);
+
+  const handleSelectMasteryTopic = (topicName) => {
+    setPageTab('PROBLEMS');
+    setRequestedTopic({ topic: topicName, ts: Date.now() });
+  };
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -281,7 +287,12 @@ export const SheetDetailPage = ({
                 <VelocityChart heatmapDays={heatmapDays} fallbackData={velocityData} isLive={isLive} />
               </div>
               {ringMetrics.length > 0 && (
-                <TopicMasteryRings metrics={ringMetrics} sheetKey={sheet.id} />
+                <TopicMasteryRings
+                  problems={sheet.problems}
+                  metrics={ringMetrics}
+                  sheetKey={sheet.id}
+                  onSelectTopic={handleSelectMasteryTopic}
+                />
               )}
             </div>
             <MilestonesRow sheet={sheet} streakDays={streakDays} />
@@ -293,7 +304,9 @@ export const SheetDetailPage = ({
         <ProblemWorkspace
           sheet={sheet}
           focusedProblemId={focusedProblemId}
+          requestedTopic={requestedTopic}
           onClearFocusedProblem={onClearFocusedProblem}
+          onClearRequestedTopic={() => setRequestedTopic(null)}
           onToggleSolved={onToggleSolved}
           onSetStatus={onSetStatus}
           onSaveNote={onSaveNote}
