@@ -5,7 +5,7 @@ import { ActivityHeatmap } from '../components/ActivityHeatmap.jsx';
 import { TopicMasteryRings } from '../components/TopicMasteryRings.jsx';
 import { VelocityChart } from '../components/VelocityChart.jsx';
 import { ProblemWorkspace } from '../components/ProblemWorkspace.jsx';
-import { DashboardSkeleton } from '../components/LoadingSkeleton.jsx';
+import { AnalyticsSkeleton, DashboardSkeleton } from '../components/LoadingSkeleton.jsx';
 import { MilestonesRow } from '../components/MilestonesRow.jsx';
 import { ShareProgressModal, computeRank, computeSheetXP } from '../components/ShareProgressModal.jsx';
 
@@ -279,7 +279,10 @@ export const SheetDetailPage = ({
       </section>
 
       {pageTab === 'ANALYTICS' ? (
-        <section className="section" id="analytics" style={{ paddingTop: 'var(--space-6)' }}>
+        isHydrating ? (
+          <AnalyticsSkeleton />
+        ) : (
+        <section className="section content-reveal" id="analytics" style={{ paddingTop: 'var(--space-6)' }}>
           <div className="container">
             <div className="analytics-grid" style={ringMetrics.length === 0 ? { gridTemplateColumns: '1fr' } : undefined}>
               <div>
@@ -298,20 +301,23 @@ export const SheetDetailPage = ({
             <MilestonesRow sheet={sheet} streakDays={streakDays} />
           </div>
         </section>
+        )
       ) : isHydrating ? (
         <DashboardSkeleton />
       ) : (
-        <ProblemWorkspace
-          sheet={sheet}
-          focusedProblemId={focusedProblemId}
-          requestedTopic={requestedTopic}
-          onClearFocusedProblem={onClearFocusedProblem}
-          onClearRequestedTopic={() => setRequestedTopic(null)}
-          onToggleSolved={onToggleSolved}
-          onSetStatus={onSetStatus}
-          onSaveNote={onSaveNote}
-          onNotify={onNotify}
-        />
+        <div className="content-reveal">
+          <ProblemWorkspace
+            sheet={sheet}
+            focusedProblemId={focusedProblemId}
+            requestedTopic={requestedTopic}
+            onClearFocusedProblem={onClearFocusedProblem}
+            onClearRequestedTopic={() => setRequestedTopic(null)}
+            onToggleSolved={onToggleSolved}
+            onSetStatus={onSetStatus}
+            onSaveNote={onSaveNote}
+            onNotify={onNotify}
+          />
+        </div>
       )}
 
       <ShareProgressModal

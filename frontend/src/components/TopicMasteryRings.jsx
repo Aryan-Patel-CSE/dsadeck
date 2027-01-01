@@ -44,7 +44,7 @@ function buildAllTopicMetrics(problems = []) {
   }));
 }
 
-function buildCoreFourMetrics(problems = []) {
+function buildCoreFourMetrics(problems = [], allTopics = []) {
   const definitions = [
     { id: 'arrays', label: 'Arrays & Search', match: (t) => t.includes('array') || t.includes('search') || t.includes('two pointer') || t.includes('sliding') },
     { id: 'trees', label: 'Trees & BST', match: (t) => t.includes('tree') || t.includes('bst') || t.includes('trie') },
@@ -52,6 +52,7 @@ function buildCoreFourMetrics(problems = []) {
     { id: 'graphs', label: 'Graphs', match: (t) => t.includes('graph') || t.includes('bfs') || t.includes('dfs') },
   ];
 
+  const coveredTopics = new Set();
   const buckets = definitions.map((def) => {
     const matched = new Set();
     const acc = {
@@ -70,6 +71,7 @@ function buildCoreFourMetrics(problems = []) {
     problems.forEach((p) => {
       if (!def.match((p.topic || '').toLowerCase())) return;
       matched.add(p.topic);
+      coveredTopics.add(p.topic);
       acc.total += 1;
       if (p.difficulty === 'EASY') {
         acc.easyTotal += 1;
@@ -90,9 +92,20 @@ function buildCoreFourMetrics(problems = []) {
       remaining: Math.max(0, acc.total - acc.solved),
       percentage: Math.round((acc.solved / Math.max(1, acc.total)) * 100),
     };
-  });
+  }).filter((b) => b.total > 0);
 
-  return buckets.filter((b) => b.total > 0);
+  // Fill remaining ring slots with the sheet's largest uncovered topics so we always show 4 distinct fields
+  if (buckets.length < 4 && allTopics.length > 0) {
+    const extras = [...allTopics]
+      .filter((t) => !coveredTopics.has(t.label))
+      .sort((a, b) => b.total - a.total);
+    for (const extra of extras) {
+      if (buckets.length >= 4) break;
+      buckets.push(extra);
+    }
+  }
+
+  return buckets.slice(0, 4);
 }
 
 export const TopicMasteryRings = ({
@@ -102,18 +115,27 @@ export const TopicMasteryRings = ({
   onSelectTopic,
 }) => {
   const svgRef = useRef(null);
-  const [scope, setScope] = useState('CORE'); // 'CORE' | 'WEAKEST' | 'STRONGEST'
-  const [activeIdx, setActiveIdx] = useState(null);
+  const [scope, setScope] = useState('CORE'); // 'CORE' | 'ALL' | 'WEAKEST' | 'STRONGEST'
+  const [activeId, setActiveId] = useState(null);
 
   const allTopics = useMemo(() => buildAllTopicMetrics(problems), [problems]);
-  const coreFour = useMemo(() => buildCoreFourMetrics(problems), [problems]);
+  const coreFour = useMemo(() => buildCoreFourMetrics(problems, allTopics), [problems, allTopics]);
 
-  const displayedMetrics = useMemo(() => {
+  const sortedAllTopics = useMemo(
+    () => [...allTopics].sort((a, b) => b.total - a.total),
+    [allTopics]
+  );
+
+  // The 4 items drawn as concentric SVG rings
+  const ringMetrics = useMemo(() => {
     if (allTopics.length === 0) return fallbackMetrics.slice(0, 4);
 
     if (scope === 'CORE') {
-      if (coreFour.length >= 2) return coreFour.slice(0, 4);
-      return [...allTopics].sort((a, b) => b.total - a.total).slice(0, 4);
+      return coreFour.length > 0 ? coreFour : sortedAllTopics.slice(0, 4);
+    }
+
+    if (scope === 'ALL') {
+      return sortedAllTopics.slice(0, 4);
     }
 
     if (scope === 'WEAKEST') {
@@ -127,17 +149,25 @@ export const TopicMasteryRings = ({
       .filter((t) => t.total > 0)
       .sort((a, b) => b.percentage - a.percentage || b.solved - a.solved)
       .slice(0, 4);
-  }, [allTopics, coreFour, fallbackMetrics, scope]);
+  }, [allTopics, coreFour, fallbackMetrics, scope, sortedAllTopics]);
+
+  // The interactive rows rendered below the SVG rings
+  const listMetrics = useMemo(() => {
+    if (scope === 'ALL') {
+      return sortedAllTopics.length > 0 ? sortedAllTopics : ringMetrics;
+    }
+    return ringMetrics;
+  }, [scope, sortedAllTopics, ringMetrics]);
 
   const weakestTopic = useMemo(() => {
-    if (allTopics.length === 0) return displayedMetrics[0] || null;
+    if (allTopics.length === 0) return ringMetrics[0] || null;
     const unfinished = allTopics.filter((t) => t.remaining > 0);
     const pool = unfinished.length > 0 ? unfinished : allTopics;
     return [...pool].sort((a, b) => a.percentage - b.percentage || b.remaining - a.remaining)[0] || null;
-  }, [allTopics, displayedMetrics]);
+  }, [allTopics, ringMetrics]);
 
   useEffect(() => {
-    setActiveIdx(null);
+    setActiveId(null);
   }, [scope, sheetKey]);
 
   useEffect(() => {
@@ -150,7 +180,7 @@ export const TopicMasteryRings = ({
     circles.forEach((circle, idx) => {
       const r = RADII[idx] ?? 32;
       const circumference = 2 * Math.PI * r;
-      const pct = Math.max(0, Math.min(100, displayedMetrics[idx]?.percentage ?? 0));
+      const pct = Math.max(0, Math.min(100, ringMetrics[idx]?.percentage ?? 0));
       const targetOffset = circumference * (1 - pct / 100);
 
       circle.style.strokeDasharray = `${circumference}`;
@@ -166,13 +196,20 @@ export const TopicMasteryRings = ({
         });
       }
     });
-  }, [displayedMetrics, sheetKey, scope]);
+  }, [ringMetrics, sheetKey, scope]);
 
-  const activeMetric = activeIdx !== null ? displayedMetrics[activeIdx] : displayedMetrics[0] || null;
+  const activeMetric =
+    (activeId ? listMetrics.find((m) => m.id === activeId) || ringMetrics.find((m) => m.id === activeId) : null) ||
+    listMetrics[0] ||
+    ringMetrics[0] ||
+    null;
+  const centerMetric = activeId
+    ? ringMetrics.find((m) => m.id === activeId) || listMetrics.find((m) => m.id === activeId) || null
+    : null;
   const avgPct = Math.round(
-    displayedMetrics.reduce((s, m) => s + m.percentage, 0) / Math.max(1, displayedMetrics.length)
+    (scope === 'ALL' ? allTopics : ringMetrics).reduce((s, m) => s + m.percentage, 0) /
+      Math.max(1, (scope === 'ALL' ? allTopics : ringMetrics).length)
   );
-  const centerMetric = activeIdx !== null ? displayedMetrics[activeIdx] : null;
 
   const handleOpenMetric = (metric) => {
     if (!onSelectTopic || !metric) return;
@@ -180,7 +217,9 @@ export const TopicMasteryRings = ({
     onSelectTopic(targetTopic);
   };
 
-  if (displayedMetrics.length === 0) return null;
+  if (ringMetrics.length === 0) return null;
+
+  const topicCount = allTopics.length || ringMetrics.length;
 
   return (
     <div className="analytics-panel mastery-panel">
@@ -191,7 +230,7 @@ export const TopicMasteryRings = ({
             Topic Mastery
           </h3>
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', marginTop: 4 }}>
-            Click any ring or topic to jump straight into its problems
+            {topicCount} {topicCount === 1 ? 'topic' : 'topics'} · Click any ring or topic to open problems
           </p>
         </div>
       </div>
@@ -199,9 +238,10 @@ export const TopicMasteryRings = ({
       {/* Scope Switcher */}
       <div className="mastery-scope-tabs" role="tablist" aria-label="Topic mastery ranking">
         {[
-          { id: 'CORE', label: 'Core 4' },
+          { id: 'CORE', label: 'Core' },
           { id: 'WEAKEST', label: 'Weakest' },
           { id: 'STRONGEST', label: 'Strongest' },
+          { id: 'ALL', label: `All (${topicCount})` },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -225,11 +265,12 @@ export const TopicMasteryRings = ({
           fill="none"
           role="group"
           aria-label="Interactive concentric topic mastery rings"
-          onMouseLeave={() => setActiveIdx(null)}
+          onMouseLeave={() => setActiveId(null)}
         >
-          {displayedMetrics.map((metric, idx) => {
+          {ringMetrics.map((metric, idx) => {
             const r = RADII[idx] ?? 32;
-            const isDimmed = activeIdx !== null && activeIdx !== idx;
+            const isActive = activeId === metric.id;
+            const isDimmed = activeId !== null && !isActive && ringMetrics.some((m) => m.id === activeId);
             return (
               <g
                 key={metric.id}
@@ -237,9 +278,9 @@ export const TopicMasteryRings = ({
                 tabIndex={0}
                 aria-label={`${metric.label}: ${metric.solved} of ${metric.total} solved (${metric.percentage}%). Click to open problems.`}
                 style={{ cursor: 'pointer', transition: 'opacity 160ms ease', opacity: isDimmed ? 0.28 : 1 }}
-                onMouseEnter={() => setActiveIdx(idx)}
-                onFocus={() => setActiveIdx(idx)}
-                onBlur={() => setActiveIdx(null)}
+                onMouseEnter={() => setActiveId(metric.id)}
+                onFocus={() => setActiveId(metric.id)}
+                onBlur={() => setActiveId(null)}
                 onClick={() => handleOpenMetric(metric)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -262,8 +303,8 @@ export const TopicMasteryRings = ({
                   cy="105"
                   r={r}
                   stroke="var(--accent)"
-                  strokeOpacity={activeIdx === idx ? 1 : OPACITIES[idx]}
-                  strokeWidth={activeIdx === idx ? '11' : '9'}
+                  strokeOpacity={isActive ? 1 : OPACITIES[idx]}
+                  strokeWidth={isActive ? '11' : '9'}
                   strokeLinecap="round"
                   transform="rotate(-90 105 105)"
                 />
@@ -291,41 +332,60 @@ export const TopicMasteryRings = ({
           >
             {centerMetric
               ? centerMetric.label.slice(0, 12).toUpperCase()
+              : scope === 'ALL'
+              ? 'SHEET AVG'
               : 'AVG MASTERY'}
           </text>
         </svg>
 
-        <div className="rings-list">
-          {displayedMetrics.map((metric, idx) => (
-            <button
-              type="button"
-              className={`rings-list-item rings-list-btn ${activeIdx === idx ? 'active' : ''}`}
-              key={metric.id}
-              onMouseEnter={() => setActiveIdx(idx)}
-              onMouseLeave={() => setActiveIdx(null)}
-              onFocus={() => setActiveIdx(idx)}
-              onBlur={() => setActiveIdx(null)}
-              onClick={() => handleOpenMetric(metric)}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)', minWidth: 0 }}>
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 3,
-                    background: 'var(--accent)',
-                    opacity: activeIdx === idx ? 1 : OPACITIES[idx],
-                    flexShrink: 0,
-                  }}
-                />
-                <span className="rings-item-label">{metric.label}</span>
-              </span>
-              <span className="mono" style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-xs)', display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                {metric.solved}/{metric.total} · {metric.percentage}%
-                <ArrowRight size={12} className="rings-item-arrow" aria-hidden="true" />
-              </span>
-            </button>
-          ))}
+        <div className={`rings-list ${scope === 'ALL' ? 'rings-list-scrollable' : ''}`}>
+          {listMetrics.map((metric, idx) => {
+            const ringIdx = ringMetrics.findIndex((r) => r.id === metric.id);
+            const dotOpacity = ringIdx !== -1 ? OPACITIES[ringIdx] : 0.45;
+            const isActive = activeId === metric.id;
+            return (
+              <button
+                type="button"
+                className={`rings-list-item rings-list-btn ${isActive ? 'active' : ''}`}
+                key={metric.id}
+                onMouseEnter={() => setActiveId(metric.id)}
+                onMouseLeave={() => setActiveId(null)}
+                onFocus={() => setActiveId(metric.id)}
+                onBlur={() => setActiveId(null)}
+                onClick={() => handleOpenMetric(metric)}
+              >
+                <span className="rings-item-main">
+                  <span className="rings-item-row">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)', minWidth: 0 }}>
+                      <span
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 3,
+                          background: 'var(--accent)',
+                          opacity: isActive ? 1 : dotOpacity,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span className="rings-item-label">{metric.label}</span>
+                    </span>
+                    <span className="mono" style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-xs)', display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      {metric.solved}/{metric.total} · {metric.percentage}%
+                      <ArrowRight size={12} className="rings-item-arrow" aria-hidden="true" />
+                    </span>
+                  </span>
+                  {scope === 'ALL' && (
+                    <span className="rings-mini-track" aria-hidden="true">
+                      <span
+                        className="rings-mini-fill"
+                        style={{ width: `${metric.percentage}%`, opacity: isActive ? 1 : 0.72 }}
+                      />
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

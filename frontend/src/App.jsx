@@ -23,7 +23,7 @@ import { Preloader } from './components/Preloader.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { NotFoundPage } from './components/NotFoundPage.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
-import { WorkspaceSkeleton } from './components/LoadingSkeleton.jsx';
+import { AuthPageSkeleton, SheetDetailSkeleton } from './components/LoadingSkeleton.jsx';
 import { BRAND, SHORTCUT_KBD, SHORTCUT_LABEL, readStorageWithLegacy, writeStorage } from './utils/brand.js';
 
 const SheetDetailPage = lazy(() =>
@@ -564,7 +564,7 @@ export function App() {
   if (isAuth) {
     return (
       <ErrorBoundary>
-        <Suspense fallback={<WorkspaceSkeleton />}>
+        <Suspense fallback={<AuthPageSkeleton />}>
           <AuthPage
             initialMode={pathname === '/signup' ? 'register' : 'login'}
             redirectNotice={
@@ -787,13 +787,14 @@ export function App() {
           totalProblems={totalProblems}
           streakDays={streakDays}
           isLive={isLive}
+          isHydrating={isHydrating}
           isAuthenticated={Boolean(user)}
           lastSheetSlug={lastSheetSlug}
           onOpenSheet={handleOpenSheet}
           onOpenSearch={() => setPaletteOpen(true)}
         />
       ) : matchedSheet ? (
-        <Suspense fallback={<WorkspaceSkeleton />}>
+        <Suspense fallback={<SheetDetailSkeleton />}>
           <SheetDetailPage
             sheet={matchedSheet}
             sheets={sheets}

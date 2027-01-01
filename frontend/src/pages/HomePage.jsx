@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, Flame, CheckCircle2, PlayCircle } from 'lucide-react';
 import { HeroSection } from '../components/HeroSection.jsx';
+import { HomePageSkeleton } from '../components/LoadingSkeleton.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -21,6 +22,7 @@ export const HomePage = ({
   totalProblems,
   streakDays,
   isLive,
+  isHydrating = false,
   isAuthenticated,
   lastSheetSlug,
   onOpenSheet,
@@ -118,7 +120,10 @@ export const HomePage = ({
             </div>
           </div>
 
-          <div ref={gridRef} className="sheet-groups">
+          {isHydrating && !isLive ? (
+            <HomePageSkeleton />
+          ) : (
+          <div ref={gridRef} className="sheet-groups content-reveal">
             {[
               {
                 title: 'Interview Sprints',
@@ -201,6 +206,7 @@ export const HomePage = ({
               );
             })}
           </div>
+          )}
 
           <div
             style={{
