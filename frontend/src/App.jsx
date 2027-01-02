@@ -434,12 +434,22 @@ export function App() {
   };
 
   const handleOpenSheet = (slug) => {
+    if (!user) {
+      setPendingSheetSlug(slug);
+      navigate('/auth');
+      return;
+    }
     writeStorage(LAST_SHEET_KEY, slug);
     setLastSheetSlug(slug);
     navigate(`/sheets/${slug}`);
   };
 
   const handleJumpToProblem = (slug, problem) => {
+    if (!user) {
+      setPendingSheetSlug(slug);
+      navigate('/auth');
+      return;
+    }
     setFocusedProblemId(problem.id);
     handleOpenSheet(slug);
   };
@@ -548,20 +558,29 @@ export function App() {
     }
   };
 
-  // Multi-page routing (unauthenticated visitors can explore sheets in local preview mode)
+  // Multi-page routing (sheets require an authenticated session)
   const isHome = pathname === '/' || pathname === '/index.html';
   const isAuth = pathname === '/auth' || pathname === '/login' || pathname === '/signup';
   const sheetMatch = pathname.match(/^\/sheets\/([^/]+)$/);
-  const matchedSheet = sheetMatch
-    ? sheets.find((s) => s.slug === decodeURIComponent(sheetMatch[1]))
+  const requestedSheetSlug = sheetMatch ? decodeURIComponent(sheetMatch[1]) : null;
+  const matchedSheet = requestedSheetSlug
+    ? sheets.find((s) => s.slug === requestedSheetSlug)
     : null;
+  const isRestoringSession = Boolean(!user && getAccessToken());
+  const redirectTargetSlug = pendingSheetSlug || (requestedSheetSlug && !user ? requestedSheetSlug : null);
 
-  const pendingSheetTitle = pendingSheetSlug
-    ? sheets.find((s) => s.slug === pendingSheetSlug)?.title || 'your selected sheet'
+  useEffect(() => {
+    if (!requestedSheetSlug || user || getAccessToken()) return;
+    setPendingSheetSlug(requestedSheetSlug);
+    navigate('/auth');
+  }, [requestedSheetSlug, user, navigate]);
+
+  const pendingSheetTitle = redirectTargetSlug
+    ? sheets.find((s) => s.slug === redirectTargetSlug)?.title || 'your selected sheet'
     : null;
 
   // Render dedicated full-page Auth Portal without marketing chrome
-  if (isAuth) {
+  if (isAuth || (requestedSheetSlug && !user && !isRestoringSession)) {
     return (
       <ErrorBoundary>
         <Suspense fallback={<AuthPageSkeleton />}>
@@ -760,25 +779,6 @@ export function App() {
         </div>
       )}
 
-      {!user && matchedSheet && (
-        <div className="sync-retry-banner" role="status">
-          <div className="container sync-retry-inner">
-            <span>Preview mode — progress saves locally in this browser. Sign in to sync across devices.</span>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ height: 30, fontSize: 'var(--text-xs)' }}
-              onClick={() => {
-                setPendingSheetSlug(matchedSheet.slug);
-                navigate('/auth');
-              }}
-            >
-              Sign in to sync
-            </button>
-          </div>
-        </div>
-      )}
-
       <div id="main-content">
       {isHome ? (
         <HomePage
@@ -793,7 +793,9 @@ export function App() {
           onOpenSheet={handleOpenSheet}
           onOpenSearch={() => setPaletteOpen(true)}
         />
-      ) : matchedSheet ? (
+      ) : matchedSheet && isRestoringSession ? (
+        <SheetDetailSkeleton />
+      ) : matchedSheet && user ? (
         <Suspense fallback={<SheetDetailSkeleton />}>
           <SheetDetailPage
             sheet={matchedSheet}

@@ -100,7 +100,7 @@ export const HomePage = ({
               </p>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)' }}>
-              {lastSheet && (
+              {isAuthenticated && lastSheet && (
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -193,7 +193,7 @@ export const HomePage = ({
                                   fontWeight: 600,
                                 }}
                               >
-                                {isLive ? 'Open track' : 'Open preview'}
+                                {isAuthenticated ? 'Open track' : 'Sign in to open'}
                                 <ArrowRight size={13} />
                               </span>
                             </div>
@@ -224,7 +224,7 @@ export const HomePage = ({
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <CheckCircle2 size={14} style={{ color: 'var(--accent)' }} />
-              {isLive ? 'Progress synced to your account' : 'Sign in anytime to sync progress across devices'}
+              {isLive ? 'Progress synced to your account' : 'Sign in required to open sheets and save progress'}
             </span>
           </div>
         </div>
