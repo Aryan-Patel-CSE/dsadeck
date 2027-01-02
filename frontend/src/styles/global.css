@@ -226,35 +226,114 @@ body::after {
   font-weight: 600;
   border-radius: var(--radius);
   border: 1px solid transparent;
-  transition: transform 180ms var(--ease-expo),
-              background-color 180ms ease,
-              border-color 180ms ease,
-              color 180ms ease;
+  transition: transform 160ms var(--ease-expo),
+              background-color 200ms var(--ease-expo),
+              border-color 200ms var(--ease-expo),
+              color 200ms var(--ease-expo),
+              box-shadow 180ms var(--ease-expo);
   white-space: nowrap;
 }
 
-.btn:active {
-  transform: scale(0.98);
+.btn .lucide-arrow-right,
+.sheet-card-footer .lucide-arrow-right {
+  transition: transform 220ms var(--ease-expo);
+}
+
+.btn:not(:disabled):is(:hover, :focus-visible) .lucide-arrow-right,
+.sheet-card:is(:hover, :focus-visible) .sheet-card-footer .lucide-arrow-right {
+  transform: translateX(3px);
+}
+
+.btn:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .btn-primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   background-color: var(--accent);
   color: var(--accent-contrast);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset,
+              0 2px 6px rgba(15, 23, 42, 0.16);
 }
 
-.btn-primary:hover {
-  filter: brightness(0.92);
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.18) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 420ms var(--ease-expo);
+}
+
+:root[data-theme='dark'] .btn-primary::before {
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.12) 50%,
+    transparent 80%
+  );
+}
+
+.btn-primary:not(:disabled):hover {
+  background-color: var(--accent-bright);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset,
+              0 4px 12px var(--accent-glow);
+}
+
+.btn-primary:not(:disabled):hover::before {
+  transform: translateX(120%);
+}
+
+.btn-primary:not(:disabled):active {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
 }
 
 .btn-secondary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   background-color: transparent;
   border-color: var(--border-strong);
   color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-.btn-secondary:hover {
+.btn-secondary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--accent);
+  transform: translateX(-101%);
+  transition: transform 240ms var(--ease-expo);
+}
+
+.btn-secondary:not(:disabled):hover {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.btn-secondary:not(:disabled):hover::before {
+  transform: translateX(0);
+}
+
+.btn-secondary:not(:disabled):active {
+  box-shadow: none;
 }
 
 .btn-ghost {
@@ -263,7 +342,7 @@ body::after {
   padding: 0.5rem 0.75rem;
 }
 
-.btn-ghost:hover {
+.btn-ghost:not(:disabled):hover {
   background-color: var(--bg-subtle);
   color: var(--text-primary);
 }
@@ -275,11 +354,17 @@ body::after {
   border: 1px solid var(--border-hairline);
   color: var(--text-secondary);
   background-color: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-.btn-icon:hover {
-  border-color: var(--border-strong);
+.btn-icon:not(:disabled):hover {
+  border-color: var(--accent-border);
   color: var(--text-primary);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.btn-icon:not(:disabled):active {
+  box-shadow: none;
 }
 
 /* Hero Section with architectural dot-matrix blueprint mask */
@@ -3844,6 +3929,24 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .btn,
+  .btn .lucide-arrow-right,
+  .sheet-card-footer .lucide-arrow-right,
+  .btn-primary::before,
+  .btn-secondary::before {
+    transition: none !important;
+  }
+
+  .btn-primary::before {
+    display: none;
+  }
+
+  .btn:not(:disabled):active,
+  .btn:not(:disabled):is(:hover, :focus-visible) .lucide-arrow-right,
+  .sheet-card:is(:hover, :focus-visible) .sheet-card-footer .lucide-arrow-right {
+    transform: none;
   }
 
   .hero-reveal,
