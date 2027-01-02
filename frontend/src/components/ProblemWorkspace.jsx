@@ -22,6 +22,7 @@ import { triggerTopicBurst } from '../utils/burst.js';
 import { useModalBehavior } from '../utils/useModalBehavior.js';
 import { SHORTCUT_KBD, getSafeExternalUrl, readStorageWithLegacy, writeStorage } from '../utils/brand.js';
 import { SelectDropdown } from './ui/SelectDropdown.jsx';
+import { BigOCheatSheetPopover } from './BigOCheatSheetPopover.jsx';
 
 const DIFFICULTY_OPTIONS = [
   { value: 'ALL', label: 'All levels' },
@@ -600,6 +601,7 @@ export const ProblemWorkspace = ({
                 Pick weakest topic
               </button>
             )}
+            <BigOCheatSheetPopover />
             <button
               type="button"
               className="btn btn-ghost"
