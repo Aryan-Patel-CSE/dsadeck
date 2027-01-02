@@ -21,6 +21,21 @@ import {
 import { triggerTopicBurst } from '../utils/burst.js';
 import { useModalBehavior } from '../utils/useModalBehavior.js';
 import { SHORTCUT_KBD, getSafeExternalUrl, readStorageWithLegacy, writeStorage } from '../utils/brand.js';
+import { SelectDropdown } from './ui/SelectDropdown.jsx';
+
+const DIFFICULTY_OPTIONS = [
+  { value: 'ALL', label: 'All levels' },
+  { value: 'EASY', label: 'Easy', dot: 'var(--diff-easy)' },
+  { value: 'MEDIUM', label: 'Medium', dot: 'var(--diff-medium)' },
+  { value: 'HARD', label: 'Hard', dot: 'var(--diff-hard)' },
+];
+
+const STATUS_OPTIONS = [
+  { value: 'ALL', label: 'All statuses' },
+  { value: 'TODO', label: 'Unsolved', dot: 'var(--text-tertiary)' },
+  { value: 'REVISIT', label: 'Revisit', dot: 'var(--diff-medium)' },
+  { value: 'SOLVED', label: 'Solved', dot: 'var(--diff-easy)' },
+];
 
 const DIFF_LABELS = {
   EASY: 'Easy',
@@ -785,29 +800,21 @@ export const ProblemWorkspace = ({
                 />
               </div>
 
-              <select
-                className="input toolbar-select"
+              <SelectDropdown
+                className="toolbar-select"
                 value={difficultyFilter}
-                onChange={(e) => setDifficultyFilter(e.target.value)}
-                aria-label="Filter by difficulty"
-              >
-                <option value="ALL">All levels</option>
-                <option value="EASY">Easy</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HARD">Hard</option>
-              </select>
+                onChange={setDifficultyFilter}
+                ariaLabel="Filter by difficulty"
+                options={DIFFICULTY_OPTIONS}
+              />
 
-              <select
-                className="input toolbar-select"
+              <SelectDropdown
+                className="toolbar-select"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                aria-label="Filter by status"
-              >
-                <option value="ALL">All statuses</option>
-                <option value="TODO">Unsolved</option>
-                <option value="REVISIT">Revisit</option>
-                <option value="SOLVED">Solved</option>
-              </select>
+                onChange={setStatusFilter}
+                ariaLabel="Filter by status"
+                options={STATUS_OPTIONS}
+              />
 
               {groupedTopics.length > 0 && (
                 <button

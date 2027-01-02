@@ -8,6 +8,7 @@ import { ProblemWorkspace } from '../components/ProblemWorkspace.jsx';
 import { AnalyticsSkeleton, DashboardSkeleton } from '../components/LoadingSkeleton.jsx';
 import { MilestonesRow } from '../components/MilestonesRow.jsx';
 import { ShareProgressModal, computeRank, computeSheetXP } from '../components/ShareProgressModal.jsx';
+import { SelectDropdown } from '../components/ui/SelectDropdown.jsx';
 
 export const SheetDetailPage = ({
   sheet,
@@ -147,18 +148,18 @@ export const SheetDetailPage = ({
               All sheets
             </button>
             {sheets.length > 1 && onOpenSheet && (
-              <select
-                className="input sheet-mobile-switcher"
-                aria-label="Switch DSA sheet"
+              <SelectDropdown
+                className="sheet-mobile-switcher"
+                ariaLabel="Switch DSA sheet"
                 value={sheet.slug}
-                onChange={(e) => onOpenSheet(e.target.value)}
-              >
-                {sheets.map((s) => (
-                  <option key={s.id} value={s.slug}>
-                    {s.shortTitle || s.title}
-                  </option>
-                ))}
-              </select>
+                onChange={onOpenSheet}
+                align="right"
+                compact
+                options={sheets.map((s) => ({
+                  value: s.slug,
+                  label: s.shortTitle || s.title,
+                }))}
+              />
             )}
           </div>
 
