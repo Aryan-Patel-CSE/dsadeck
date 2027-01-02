@@ -1,5 +1,18 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { BookOpen, ExternalLink, X } from 'lucide-react';
+
+function getCreatorPreference(sheetSlug = '') {
+  if (sheetSlug.includes('kunal')) return { name: 'Kunal Kushwaha', query: 'kunal kushwaha' };
+  if (sheetSlug.includes('neetcode') || sheetSlug.includes('blind')) return { name: 'NeetCode', query: 'neetcode' };
+  if (sheetSlug.includes('striver')) return { name: 'Striver', query: 'striver takeuforward' };
+  if (sheetSlug.includes('apna')) return { name: 'Apna College', query: 'apna college dsa' };
+  return { name: 'Striver', query: 'striver takeuforward' };
+}
+
+function buildLectureUrl(topicQuery, creatorQuery) {
+  const full = `${creatorQuery} ${topicQuery} lecture`.trim();
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(full)}`;
+}
 
 const PATTERNS = [
   {
@@ -7,60 +20,70 @@ const PATTERNS = [
     time: 'O(n)',
     space: 'O(1)',
     cue: 'Sorted array, pair/triplet sum, or in-place partitioning',
+    lectureQuery: 'two pointers',
   },
   {
     name: 'Sliding window',
     time: 'O(n)',
     space: 'O(k)',
     cue: 'Contiguous subarray or substring with a length or sum rule',
+    lectureQuery: 'sliding window',
   },
   {
     name: 'Binary search',
     time: 'O(log n)',
     space: 'O(1)',
     cue: 'Sorted data or monotonic answer space ("min/max feasible")',
+    lectureQuery: 'binary search',
   },
   {
     name: 'Prefix sum + hash map',
     time: 'O(n)',
     space: 'O(n)',
     cue: 'Subarray count or target sum with negative numbers',
+    lectureQuery: 'prefix sum hashmap subarray',
   },
   {
     name: 'Monotonic stack',
     time: 'O(n)',
     space: 'O(n)',
     cue: 'Next greater/smaller element, span, or histogram area',
+    lectureQuery: 'monotonic stack next greater element',
   },
   {
     name: 'BFS / DFS (graph & tree)',
     time: 'O(V + E)',
     space: 'O(V)',
     cue: 'Shortest unweighted path (BFS) or reachability / cycles (DFS)',
+    lectureQuery: 'bfs dfs graph traversal',
   },
   {
     name: 'Heap / priority queue',
     time: 'O(n log k)',
     space: 'O(k)',
     cue: 'Top-K items, merging sorted streams, or running median',
+    lectureQuery: 'heap priority queue',
   },
   {
     name: 'Dynamic programming',
     time: 'O(states × trans)',
     space: 'O(states)',
     cue: 'Overlapping subproblems with optimal substructure',
+    lectureQuery: 'dynamic programming playlist',
   },
   {
     name: 'Union-Find (DSU)',
     time: 'O(α(n))',
     space: 'O(n)',
     cue: 'Dynamic connected components or Kruskal MST cycles',
+    lectureQuery: 'disjoint set union by rank',
   },
   {
     name: 'Backtracking',
     time: 'O(b^d)',
     space: 'O(d)',
     cue: 'Enumerate subsets, permutations, or constraint search',
+    lectureQuery: 'recursion backtracking',
   },
 ];
 
@@ -74,12 +97,14 @@ const COMPLEXITIES = [
   { notation: 'O(n!)', label: 'Factorial', limit: 'n ≤ 10', fill: 100, example: 'All permutations' },
 ];
 
-export const BigOCheatSheetPopover = () => {
+export const BigOCheatSheetPopover = ({ sheetSlug = '' }) => {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState('PATTERNS'); // 'PATTERNS' | 'BIGO'
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const panelId = useId();
+
+  const creator = useMemo(() => getCreatorPreference(sheetSlug), [sheetSlug]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -177,7 +202,19 @@ export const BigOCheatSheetPopover = () => {
                         <span className="cheatsheet-space">{item.space}</span>
                       </span>
                     </div>
-                    <p className="cheatsheet-pattern-cue">{item.cue}</p>
+                    <div className="cheatsheet-pattern-bottom">
+                      <p className="cheatsheet-pattern-cue">{item.cue}</p>
+                      <a
+                        href={buildLectureUrl(item.lectureQuery, creator.query)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="cheatsheet-lecture-link"
+                        title={`Open ${creator.name} lectures for ${item.name} on YouTube`}
+                      >
+                        Lecture
+                        <ExternalLink size={11} strokeWidth={2} aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -208,6 +245,18 @@ export const BigOCheatSheetPopover = () => {
                     </div>
                   </div>
                 ))}
+                <div className="cheatsheet-footer-link-row">
+                  <span>Time &amp; space complexity ({creator.name})</span>
+                  <a
+                    href={buildLectureUrl('time and space complexity big o', creator.query)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cheatsheet-lecture-link"
+                  >
+                    Watch lecture
+                    <ExternalLink size={11} strokeWidth={2} aria-hidden="true" />
+                  </a>
+                </div>
               </div>
             )}
           </div>

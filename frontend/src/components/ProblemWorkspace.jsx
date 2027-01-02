@@ -601,7 +601,7 @@ export const ProblemWorkspace = ({
                 Pick weakest topic
               </button>
             )}
-            <BigOCheatSheetPopover />
+            <BigOCheatSheetPopover sheetSlug={sheet.slug} />
             <button
               type="button"
               className="btn btn-ghost"

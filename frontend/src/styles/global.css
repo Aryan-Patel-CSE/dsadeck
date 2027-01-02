@@ -3317,12 +3317,55 @@ body::after {
   color: var(--text-secondary);
 }
 
+.cheatsheet-pattern-bottom {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: 3px;
+}
+
 .cheatsheet-pattern-cue {
-  margin-top: 2px;
+  margin-top: 0;
   font-size: 0.76rem;
   line-height: 1.45;
   color: var(--text-secondary);
   max-width: none;
+}
+
+.cheatsheet-lecture-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 6px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--accent);
+  border-radius: calc(var(--radius) - 2px);
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cheatsheet-lecture-link:hover {
+  background-color: var(--accent-soft);
+}
+
+.cheatsheet-lecture-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cheatsheet-footer-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: 0.65rem;
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 0.73rem;
+  color: var(--text-secondary);
 }
 
 .cheatsheet-bigo-head {
