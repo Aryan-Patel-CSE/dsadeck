@@ -1,24 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { animate, stagger } from 'animejs';
-import { ArrowLeft, AlertCircle, Eye, EyeOff, LogIn, UserPlus, CheckCircle2, KeyRound } from 'lucide-react';
+import { ArrowLeft, AlertCircle, Eye, EyeOff, LogIn, UserPlus, CheckCircle2, KeyRound, Check, Flame, BookOpen, Lock } from 'lucide-react';
 import { authApi } from '../utils/api.js';
 import { DSADeckEmblem } from '../components/ui/Icons.jsx';
 
-const CONSTELLATION_NODES = [
-  { id: 'c0', x: 110, y: 72, r: 7 },
-  { id: 'c1', x: 245, y: 54, r: 5 },
-  { id: 'c2', x: 350, y: 118, r: 8 },
-  { id: 'c3', x: 190, y: 170, r: 10 },
-  { id: 'c4', x: 78, y: 230, r: 6 },
-  { id: 'c5', x: 318, y: 248, r: 6.5 },
-  { id: 'c6', x: 162, y: 316, r: 7.5 },
-  { id: 'c7', x: 266, y: 340, r: 5.5 },
-];
-
-const CONSTELLATION_EDGES = [
-  [0, 1], [1, 2], [0, 3], [1, 3], [2, 3],
-  [3, 4], [3, 5], [2, 5], [4, 6], [3, 6],
-  [5, 7], [6, 7],
+const PREVIEW_PROBLEMS = [
+  { title: 'Two Sum', topic: 'Arrays', difficulty: 'Easy', solved: true },
+  { title: 'Valid Parentheses', topic: 'Stack', difficulty: 'Easy', solved: true },
+  { title: 'Longest Substring', topic: 'Sliding Window', difficulty: 'Medium', solved: true },
+  { title: 'Merge Intervals', topic: 'Intervals', difficulty: 'Medium', solved: false },
 ];
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
@@ -67,7 +57,7 @@ export const AuthPage = ({
   const [loading, setLoading] = useState(false);
 
   const pageRef = useRef(null);
-  const visualRef = useRef(null);
+  const previewRef = useRef(null);
   const formFieldsRef = useRef(null);
   const googleBtnRef = useRef(null);
   const onAuthenticatedRef = useRef(onAuthenticated);
@@ -153,65 +143,46 @@ export const AuthPage = ({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
 
-    const svgEl = visualRef.current;
-    if (svgEl) {
-      const edges = svgEl.querySelectorAll('.auth-edge');
-      edges.forEach((edge, i) => {
-        const len = edge.getTotalLength();
-        edge.style.strokeDasharray = `${len}`;
-        edge.style.strokeDashoffset = `${len}`;
-        animate(edge, {
-          strokeDashoffset: [len, 0],
-          duration: 900,
-          delay: 120 + i * 55,
-          ease: 'outExpo',
-        });
-      });
-
-      const nodes = svgEl.querySelectorAll('.auth-node');
-      animate(nodes, {
-        scale: [0.3, 1],
+    if (pageRef.current) {
+      animate(pageRef.current.querySelectorAll('.auth-reveal'), {
+        translateY: [16, 0],
         opacity: [0, 1],
-        duration: 600,
-        delay: stagger(65, { start: 180 }),
-        ease: 'outBack',
-      });
-
-      const pulses = svgEl.querySelectorAll('.auth-pulse');
-      animate(pulses, {
-        scale: [0.8, 2.2],
-        opacity: [0.55, 0],
-        duration: 2400,
-        delay: stagger(420),
-        loop: true,
-        ease: 'outQuad',
+        duration: 560,
+        delay: stagger(70),
+        ease: 'outExpo',
       });
     }
 
-    if (pageRef.current) {
-      animate(pageRef.current.querySelectorAll('.auth-reveal'), {
-        translateY: [18, 0],
+    if (previewRef.current) {
+      animate(previewRef.current.querySelectorAll('.auth-preview-row'), {
+        translateX: [-10, 0],
         opacity: [0, 1],
-        duration: 640,
-        delay: stagger(80),
+        duration: 460,
+        delay: stagger(75, { start: 220 }),
         ease: 'outExpo',
       });
     }
   }, []);
 
-  // Re-stagger form fields cleanly when toggling Sign in <-> Create account
+  // Re-stagger form fields cleanly when toggling Log in <-> Sign up
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced || !formFieldsRef.current) return;
 
     animate(formFieldsRef.current.querySelectorAll('.auth-field'), {
-      translateY: [10, 0],
+      translateY: [8, 0],
       opacity: [0, 1],
-      duration: 360,
-      delay: stagger(55),
+      duration: 320,
+      delay: stagger(45),
       ease: 'outExpo',
     });
   }, [mode]);
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError(null);
+    setNotice(null);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -298,93 +269,76 @@ export const AuthPage = ({
 
   return (
     <main className="auth-portal" ref={pageRef}>
-      {/* Left Animated Visual Showcase */}
-      <section className="auth-visual" aria-label="DSADeck visual introduction">
+      {/* Left Domain-Authentic Visual Showcase */}
+      <section className="auth-visual" aria-label="DSADeck workspace preview">
         <div className="auth-visual-top auth-reveal">
-          <button type="button" className="btn btn-ghost" onClick={onBack} style={{ paddingLeft: 0 }}>
+          <button type="button" className="btn btn-ghost auth-back-btn" onClick={onBack}>
             <ArrowLeft size={16} />
-            Back to Sheets
+            Back to sheets
           </button>
         </div>
 
-        <div className="auth-constellation-wrap auth-reveal">
-          <svg
-            ref={visualRef}
-            viewBox="0 0 430 400"
-            width="100%"
-            height="100%"
-            fill="none"
-            className="auth-constellation"
-            aria-hidden="true"
-          >
-            {CONSTELLATION_EDGES.map(([a, b], idx) => {
-              const from = CONSTELLATION_NODES[a];
-              const to = CONSTELLATION_NODES[b];
-              return (
-                <line
-                  key={idx}
-                  className="auth-edge"
-                  x1={from.x}
-                  y1={from.y}
-                  x2={to.x}
-                  y2={to.y}
-                  stroke={idx % 3 === 0 ? 'var(--accent)' : 'var(--border-strong)'}
-                  strokeWidth={idx % 3 === 0 ? 1.8 : 1.1}
-                  strokeOpacity={idx % 3 === 0 ? 0.78 : 0.65}
-                />
-              );
-            })}
+        <div className="auth-showcase-center auth-reveal">
+          <div className="auth-preview-card" ref={previewRef} aria-hidden="true">
+            <div className="auth-preview-head">
+              <div>
+                <div className="auth-preview-title">Blind 75</div>
+                <div className="auth-preview-sub">Curated interview sprint</div>
+              </div>
+              <span className="auth-preview-pill mono">42 / 75</span>
+            </div>
 
-            {CONSTELLATION_NODES.map((node, idx) => (
-              <g key={node.id} style={{ transformOrigin: `${node.x}px ${node.y}px` }}>
-                {idx % 2 === 0 && (
-                  <circle
-                    className="auth-pulse"
-                    cx={node.x}
-                    cy={node.y}
-                    r={node.r + 2}
-                    stroke="var(--accent)"
-                    strokeWidth="1.2"
-                    style={{ transformOrigin: `${node.x}px ${node.y}px` }}
-                  />
-                )}
-                <circle
-                  className="auth-node"
-                  cx={node.x}
-                  cy={node.y}
-                  r={node.r}
-                  fill={idx === 3 || idx === 2 ? 'var(--accent)' : 'var(--bg-surface)'}
-                  stroke={idx === 3 || idx === 2 ? 'var(--accent)' : 'var(--border-strong)'}
-                  strokeWidth="1.8"
-                  style={{ transformOrigin: `${node.x}px ${node.y}px` }}
-                />
-              </g>
-            ))}
-          </svg>
+            <div className="auth-preview-progress">
+              <div className="auth-preview-progress-fill" style={{ width: '56%' }} />
+            </div>
+
+            <div className="auth-preview-rows">
+              {PREVIEW_PROBLEMS.map((item) => (
+                <div key={item.title} className={`auth-preview-row ${item.solved ? 'is-solved' : ''}`}>
+                  <span className="auth-preview-check">
+                    {item.solved && <Check size={11} strokeWidth={3} />}
+                  </span>
+                  <div className="auth-preview-row-text">
+                    <span className="auth-preview-row-title">{item.title}</span>
+                    <span className="auth-preview-row-topic">{item.topic}</span>
+                  </div>
+                  <span className={`auth-preview-diff is-${item.difficulty.toLowerCase()}`}>
+                    {item.difficulty}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="auth-preview-foot">
+              <span className="auth-preview-stat">
+                <Flame size={13} style={{ color: 'var(--accent)' }} />
+                14-day streak
+              </span>
+              <span className="auth-preview-stat mono">56% done</span>
+            </div>
+          </div>
         </div>
 
         <div className="auth-visual-copy auth-reveal">
-          <h2 style={{ fontSize: 'clamp(1.6rem, 2.6vw, 2.2rem)', fontWeight: 700, lineHeight: 1.12, letterSpacing: '-0.025em' }}>
-            Pick one sheet.
-            <br />
-            <span style={{ color: 'var(--accent)' }}>Master every pattern.</span>
+          <h2 className="auth-visual-heading">
+            One focused sheet at a time.
           </h2>
-          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', marginTop: 'var(--space-3)' }}>
-            Keep your problem progress, daily streak, and personal notes synchronized across every study session.
+          <p className="auth-visual-desc">
+            Track every problem, keep your daily streak alive, and save solution notes right next to the question.
           </p>
 
           <div className="auth-highlights">
             <span>
-              <CheckCircle2 size={14} style={{ color: 'var(--accent)' }} />
-              Dedicated sheet workspaces
+              <BookOpen size={14} style={{ color: 'var(--accent)' }} />
+              6 curated DSA sheets
             </span>
             <span>
-              <CheckCircle2 size={14} style={{ color: 'var(--accent)' }} />
-              Automatic streak tracking
+              <Flame size={14} style={{ color: 'var(--accent)' }} />
+              Live streak tracking
             </span>
             <span>
-              <CheckCircle2 size={14} style={{ color: 'var(--accent)' }} />
-              Private solution notes
+              <Lock size={14} style={{ color: 'var(--accent)' }} />
+              Synced to your account
             </span>
           </div>
         </div>
@@ -392,7 +346,7 @@ export const AuthPage = ({
 
       {/* Right Interactive Auth Form */}
       <section className="auth-form-pane">
-        <div className="auth-form-card auth-reveal">
+        <div className="auth-form-shell auth-reveal">
           <button
             type="button"
             className="btn btn-ghost auth-mobile-back"
@@ -400,255 +354,261 @@ export const AuthPage = ({
             style={{ paddingLeft: 0, marginBottom: 'var(--space-4)' }}
           >
             <ArrowLeft size={16} />
-            Back to Sheets
+            Back to sheets
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', marginBottom: 'var(--space-5)' }}>
-            <DSADeckEmblem size={34} />
-            <div>
-              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.15rem', letterSpacing: '0.06em' }}>
-                DSADeck
-              </div>
-              <div className="mono" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
-                dsadeck.dev
-              </div>
-            </div>
+          <div className="auth-brand-row">
+            <DSADeckEmblem size={30} />
+            <span className="auth-brand-name">DSADeck</span>
           </div>
 
-          <h1 style={{ fontSize: '1.9rem', fontWeight: 700, letterSpacing: '-0.025em', marginBottom: 'var(--space-2)' }}>
-            {mode === 'login'
-              ? 'Welcome back'
-              : mode === 'register'
-              ? 'Start your track'
-              : mode === 'forgot'
-              ? 'Reset password'
-              : 'Set new password'}
-          </h1>
-          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', marginBottom: 'var(--space-5)' }}>
-            {redirectNotice
-              ? redirectNotice
-              : mode === 'login'
-              ? 'Sign in to continue where you left off on your active sheet.'
-              : mode === 'register'
-              ? 'Create an account to save your sheet progress and notes.'
-              : mode === 'forgot'
-              ? 'Enter your email address and we will generate a password reset link.'
-              : 'Enter the reset token and choose a strong new password.'}
-          </p>
-
-          {(mode === 'login' || mode === 'register') && (
-            <div className="auth-switcher" role="tablist" aria-label="Account mode">
-              <div
-                className="auth-switcher-thumb"
-                style={{ transform: mode === 'login' ? 'translateX(0%)' : 'translateX(100%)' }}
-              />
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'login'}
-                className={`auth-switcher-btn ${mode === 'login' ? 'active' : ''}`}
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                  setNotice(null);
-                }}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'register'}
-                className={`auth-switcher-btn ${mode === 'register' ? 'active' : ''}`}
-                onClick={() => {
-                  setMode('register');
-                  setError(null);
-                  setNotice(null);
-                }}
-              >
-                Create account
-              </button>
+          <div className="auth-form-card">
+            <div className="auth-form-header">
+              <h1 className="auth-form-title">
+                {mode === 'login'
+                  ? 'Welcome back'
+                  : mode === 'register'
+                  ? 'Create your account'
+                  : mode === 'forgot'
+                  ? 'Reset your password'
+                  : 'Set a new password'}
+              </h1>
+              <p className="auth-form-subtitle">
+                {redirectNotice
+                  ? redirectNotice
+                  : mode === 'login'
+                  ? 'Log in to open your sheets and continue tracking progress.'
+                  : mode === 'register'
+                  ? 'Sign up to start tracking problems, streaks, and notes.'
+                  : mode === 'forgot'
+                  ? 'Enter your email address to receive a password reset link.'
+                  : 'Paste your reset token and choose a new password.'}
+              </p>
             </div>
-          )}
 
-          {notice && (
-            <div className="auth-success" role="status">
-              <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>{notice}</span>
-            </div>
-          )}
-
-          {error && (
-            <div className="auth-error" role="alert">
-              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-              <div>
-                <div style={{ fontWeight: 600 }}>{error.message}</div>
-                <div style={{ marginTop: 2, opacity: 0.9 }}>{error.recovery}</div>
-              </div>
-            </div>
-          )}
-
-          {(mode === 'login' || mode === 'register') && GOOGLE_CLIENT_ID && (
-            <>
-              <div className="auth-google-wrap">
-                <div ref={googleBtnRef} className="auth-google-gsi" />
-              </div>
-
-              <div className="auth-divider" aria-hidden="true">
-                <span>or continue with email</span>
-              </div>
-            </>
-          )}
-
-          <form onSubmit={handleSubmit} ref={formFieldsRef} className="auth-form" noValidate>
-            {mode === 'register' && (
-              <label className="auth-field">
-                <span>Full name</span>
-                <input
-                  type="text"
-                  className="input auth-input"
-                  placeholder="Alex Rivera"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  minLength={2}
-                  autoComplete="name"
+            {(mode === 'login' || mode === 'register') && (
+              <div className="auth-switcher" role="tablist" aria-label="Account mode">
+                <div
+                  className="auth-switcher-thumb"
+                  style={{ transform: mode === 'login' ? 'translateX(0%)' : 'translateX(100%)' }}
                 />
-              </label>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                  className={`auth-switcher-btn ${mode === 'login' ? 'active' : ''}`}
+                  onClick={() => switchMode('login')}
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'register'}
+                  className={`auth-switcher-btn ${mode === 'register' ? 'active' : ''}`}
+                  onClick={() => switchMode('register')}
+                >
+                  Sign up
+                </button>
+              </div>
             )}
 
-            {mode !== 'reset' && (
-              <label className="auth-field">
-                <span>Email address</span>
-                <input
-                  type="email"
-                  className="input auth-input"
-                  placeholder="you@dsadeck.dev"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                />
-              </label>
+            {notice && (
+              <div className="auth-success" role="status">
+                <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{notice}</span>
+              </div>
             )}
 
-            {mode === 'reset' && (
-              <label className="auth-field">
-                <span>Reset token</span>
-                <input
-                  type="text"
-                  className="input auth-input mono"
-                  placeholder="Paste reset token"
-                  value={resetToken}
-                  onChange={(e) => setResetToken(e.target.value)}
-                  required
-                />
-                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
-                  Check your inbox (and spam folder). Need another?{' '}
-                  <button
-                    type="button"
-                    className="auth-forgot-link"
-                    onClick={() => {
-                      setMode('forgot');
-                      setError(null);
-                      setNotice(null);
-                    }}
-                  >
-                    Request a new token
-                  </button>
-                </span>
-              </label>
+            {error && (
+              <div className="auth-error" role="alert">
+                <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                <div>
+                  <div style={{ fontWeight: 600 }}>{error.message}</div>
+                  <div style={{ marginTop: 2, opacity: 0.9 }}>{error.recovery}</div>
+                </div>
+              </div>
             )}
 
-            {mode !== 'forgot' && (
-              <label className="auth-field">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>{mode === 'reset' ? 'New password' : 'Password'}</span>
-                  {mode === 'login' && (
+            {(mode === 'login' || mode === 'register') && GOOGLE_CLIENT_ID && (
+              <>
+                <div className="auth-google-wrap">
+                  <div ref={googleBtnRef} className="auth-google-gsi" />
+                </div>
+
+                <div className="auth-divider" aria-hidden="true">
+                  <span>or continue with email</span>
+                </div>
+              </>
+            )}
+
+            <form onSubmit={handleSubmit} ref={formFieldsRef} className="auth-form" noValidate>
+              {mode === 'register' && (
+                <label className="auth-field">
+                  <span>Full name</span>
+                  <input
+                    type="text"
+                    className="input auth-input"
+                    placeholder="Alex Rivera"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    minLength={2}
+                    autoComplete="name"
+                  />
+                </label>
+              )}
+
+              {mode !== 'reset' && (
+                <label className="auth-field">
+                  <span>Email address</span>
+                  <input
+                    type="email"
+                    className="input auth-input"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoComplete="email"
+                  />
+                </label>
+              )}
+
+              {mode === 'reset' && (
+                <label className="auth-field">
+                  <span>Reset token</span>
+                  <input
+                    type="text"
+                    className="input auth-input mono"
+                    placeholder="Paste reset token"
+                    value={resetToken}
+                    onChange={(e) => setResetToken(e.target.value)}
+                    required
+                  />
+                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
+                    Need another token?{' '}
                     <button
                       type="button"
-                      className="auth-forgot-link"
-                      onClick={() => {
-                        setMode('forgot');
-                        setError(null);
-                        setNotice(null);
-                      }}
+                      className="auth-inline-link"
+                      onClick={() => switchMode('forgot')}
                     >
-                      Forgot password?
+                      Request a new one
                     </button>
+                  </span>
+                </label>
+              )}
+
+              {mode !== 'forgot' && (
+                <label className="auth-field">
+                  <div className="auth-label-row">
+                    <span>{mode === 'reset' ? 'New password' : 'Password'}</span>
+                    {mode === 'login' && (
+                      <button
+                        type="button"
+                        className="auth-inline-link"
+                        onClick={() => switchMode('forgot')}
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <div className="auth-password-wrap">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      className="input auth-input"
+                      style={{ paddingRight: 44 }}
+                      placeholder={
+                        mode === 'register' || mode === 'reset'
+                          ? 'At least 6 characters'
+                          : 'Enter your password'
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      minLength={mode === 'login' ? undefined : 6}
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    />
+                    <button
+                      type="button"
+                      className="auth-password-toggle"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  {(mode === 'register' || mode === 'reset') && (
+                    <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', fontWeight: 400 }}>
+                      Use at least 6 characters.
+                    </span>
                   )}
-                </div>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    className="input auth-input"
-                    style={{ paddingRight: 42 }}
-                    placeholder={
-                      mode === 'register' || mode === 'reset'
-                        ? 'At least 6 characters'
-                        : 'Enter your password'
-                    }
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    minLength={mode === 'login' ? undefined : 6}
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  />
+                </label>
+              )}
+
+              <button
+                type="submit"
+                className="btn btn-primary auth-submit"
+                disabled={loading}
+              >
+                {mode === 'login' ? (
+                  <LogIn size={16} />
+                ) : mode === 'register' ? (
+                  <UserPlus size={16} />
+                ) : (
+                  <KeyRound size={16} />
+                )}
+                {loading
+                  ? 'Please wait...'
+                  : mode === 'login'
+                  ? 'Log in'
+                  : mode === 'register'
+                  ? 'Create account'
+                  : mode === 'forgot'
+                  ? 'Send reset link'
+                  : 'Update password'}
+              </button>
+            </form>
+
+            {/* Clear account switch prompt */}
+            <div className="auth-footer-switch">
+              {mode === 'login' && (
+                <p>
+                  Don&apos;t have an account?{' '}
                   <button
                     type="button"
-                    className="auth-password-toggle"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="auth-switch-link"
+                    onClick={() => switchMode('register')}
                   >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    Sign up
                   </button>
-                </div>
-                {(mode === 'register' || mode === 'reset') && (
-                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
-                    Minimum 6 characters.
-                  </span>
-                )}
-              </label>
-            )}
-
-            <button
-              type="submit"
-              className="btn btn-primary auth-submit"
-              disabled={loading}
-            >
-              {mode === 'login' ? (
-                <LogIn size={16} />
-              ) : mode === 'register' ? (
-                <UserPlus size={16} />
-              ) : (
-                <KeyRound size={16} />
+                </p>
               )}
-              {loading
-                ? 'Please wait...'
-                : mode === 'login'
-                ? 'Enter workspace'
-                : mode === 'register'
-                ? 'Create account'
-                : mode === 'forgot'
-                ? 'Send reset link'
-                : 'Update password'}
-            </button>
-
-            {(mode === 'forgot' || mode === 'reset') && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                style={{ width: '100%' }}
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                  setNotice(null);
-                }}
-              >
-                Back to sign in
-              </button>
-            )}
-          </form>
+              {mode === 'register' && (
+                <p>
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    className="auth-switch-link"
+                    onClick={() => switchMode('login')}
+                  >
+                    Log in
+                  </button>
+                </p>
+              )}
+              {(mode === 'forgot' || mode === 'reset') && (
+                <p>
+                  Remembered your password?{' '}
+                  <button
+                    type="button"
+                    className="auth-switch-link"
+                    onClick={() => switchMode('login')}
+                  >
+                    Back to log in
+                  </button>
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       </section>
     </main>
